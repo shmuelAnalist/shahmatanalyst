@@ -1,0 +1,39 @@
+ShahmatAnalyst - third-party components
+================================
+
+Stockfish chess engine
+  License: GNU General Public License v3 (GPLv3)
+  Source code: https://github.com/official-stockfish/Stockfish
+  ShahmatAnalyst downloads the official Stockfish release on first run and talks to it
+  as a separate program over the UCI protocol.
+
+python-chess
+  License: GNU General Public License v3 (GPLv3)
+  Source code: https://github.com/niklasf/python-chess
+
+Opening names (openings.tsv)
+  From https://github.com/lichess-org/chess-openings - public domain (CC0)
+
+Piece sets (folder "pieces", collected from the Lichess project, https://github.com/lichess-org/lila)
+  cburnett  - Colin M.L. Burnett - GPLv2+
+  merida    - Armando Hernandez Marroquin - GPLv2+
+  chessnut  - Alexis Luengas - Apache 2.0
+  fantasy, celtic, spatial - Maurizio Monge - MIT
+  mpchess   - Maxime Chupin - GPLv3+
+  firi      - James Faure - CC BY 4.0
+  papercut  - Nikolay Anzarov - CC BY 4.0
+  rhosgfx   - RhosGFX - CC0 1.0
+  totoy     - Kosal Sen - CC BY 4.0
+  The "classic" set was drawn for this program.
+  Changes: in all sets the cross on top of the king was removed (some kings got a small ball instead).
+
+pywebview
+  License: BSD 3-Clause - https://github.com/r0x0r/pywebview
+
+Opening explorer and master games are provided by the Lichess API (https://lichess.org/api).
+Game data is downloaded from the public Chess.com API and the Lichess API.
+
+ShahmatAnalyst is not affiliated with Chess.com, Lichess or ChessBase.
+
+Because ShahmatAnalyst includes python-chess (GPLv3), if you distribute ShahmatAnalyst you must
+also make its source code (shahmatanalyst.py, index.html) available under the GPLv3.
