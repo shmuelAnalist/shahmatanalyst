@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShahmatAnalyst – המאמן האישי שלך לשחמט</title>
+<meta name="description" content="תוכנה חינמית לווינדוס שמנתחת את משחקי השחמט שלך מ־Chess.com ומ־Lichess ומסבירה כל טעות בעברית, כמו מאמן.">
+<meta property="og:title" content="ShahmatAnalyst – המאמן האישי שלך לשחמט">
+<meta property="og:description" content="מנתחת את המשחקים שלך מ־Chess.com ומ־Lichess ומסבירה כל טעות בעברית. חינם, לווינדוס.">
+<meta property="og:image" content="https://shmuelanalist.github.io/shahmatanalyst/shot-coach.jpg">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f0e8; --surface:#fffdf8; --fg:#1d1b18; --muted:#6b655b; --line:#e2d9c8;
+  --accent:#8a5a2b; --accent-2:#a8743f; --accent-soft:#f1e4d2; --good:#2f7d4a;
+  --sq-l:#f0d9b5; --sq-d:#b58863;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#191714; --surface:#221f1b; --fg:#efe8dc; --muted:#a79e8f; --line:#38332c;
+    --accent:#c98d52; --accent-2:#dba26a; --accent-soft:#33291f; --good:#5cb87c;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Heebo,"Segoe UI",Arial,sans-serif;font-size:17px;line-height:1.65}
+a{color:var(--accent)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.ltr{direction:ltr;unicode-bidi:isolate}
+
+/* top bar */
+header.top{display:flex;align-items:center;gap:12px;padding:18px 0}
+header.top img{width:40px;height:40px;border-radius:10px}
+header.top b{font-size:20px;letter-spacing:.2px}
+header.top nav{margin-inline-start:auto;display:flex;gap:18px;font-size:15px}
+header.top nav a{color:var(--muted);text-decoration:none}
+header.top nav a:hover{color:var(--accent)}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1fr;gap:28px;padding:36px 0 18px;text-align:center}
+.board-deco{display:grid;grid-template-columns:repeat(8,1fr);width:120px;height:120px;margin:0 auto;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.18);transform:rotate(-6deg)}
+.board-deco i{display:block}
+.board-deco i:nth-child(16n+1),.board-deco i:nth-child(16n+3),.board-deco i:nth-child(16n+5),.board-deco i:nth-child(16n+7),
+.board-deco i:nth-child(16n+10),.board-deco i:nth-child(16n+12),.board-deco i:nth-child(16n+14),.board-deco i:nth-child(16n+16){background:var(--sq-l)}
+.board-deco i{background:var(--sq-d)}
+h1{font-size:clamp(34px,6vw,56px);line-height:1.1;margin:8px 0 0;font-weight:800;letter-spacing:-.5px}
+.tag{font-size:clamp(18px,2.4vw,22px);color:var(--muted);max-width:640px;margin:14px auto 0}
+.cta{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:26px}
+.btn{display:inline-flex;align-items:center;gap:12px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;font-size:21px;
+  padding:16px 34px;border-radius:14px;box-shadow:0 6px 18px rgba(138,90,43,.35);transition:transform .15s,background .15s}
+.btn:hover{background:var(--accent-2);transform:translateY(-2px)}
+.btn svg{width:26px;height:26px}
+.cta small{color:var(--muted);font-size:14px}
+.cta small.mob{display:none;background:var(--accent-soft);color:var(--fg);border-radius:10px;padding:8px 12px;max-width:420px}
+@media (max-width:860px) and (pointer:coarse){.cta small.mob{display:block}}
+.pills{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:6px}
+.pill{background:var(--accent-soft);color:var(--fg);border-radius:99px;padding:4px 12px;font-size:14px}
+
+/* screenshots */
+.shots{display:grid;gap:22px;margin:40px 0 10px}
+figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+figure img{display:block;width:100%;height:auto}
+figcaption{padding:12px 18px;font-size:15px;color:var(--muted)}
+figcaption b{color:var(--fg)}
+
+section{padding:42px 0 8px}
+h2{font-size:clamp(26px,3.6vw,34px);margin:0 0 18px;font-weight:800}
+
+/* features */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px}
+.card .ic{font-size:28px;line-height:1}
+.card h3{margin:8px 0 4px;font-size:19px}
+.card p{margin:0;color:var(--muted);font-size:15.5px}
+
+/* steps */
+.steps{counter-reset:s;display:grid;gap:14px;padding:0;margin:0;list-style:none}
+.steps li{counter-increment:s;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px 16px 18px;
+  display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start}
+.steps li::before{content:counter(s);width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center}
+.steps h3{margin:2px 0 2px;font-size:18px}
+.steps p{margin:0;color:var(--muted);font-size:15.5px}
+.warnbox{margin-top:8px;background:var(--accent-soft);border-radius:10px;padding:10px 12px;color:var(--fg);font-size:15px}
+.warnbox b{white-space:nowrap}
+
+/* faq */
+details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:700;font-size:17px}
+details p{margin:8px 0 2px;color:var(--muted);font-size:15.5px}
+
+.final{text-align:center;padding:44px 0 20px}
+footer{border-top:1px solid var(--line);margin-top:34px;padding:22px 0 40px;color:var(--muted);font-size:14px;text-align:center}
+footer a{color:var(--muted)}
+
+@media (min-width:860px){
+  .hero{grid-template-columns:1fr auto;text-align:start;align-items:center;padding-top:50px}
+  .tag{margin-inline:0}
+  .cta{align-items:flex-start}
+  .pills{justify-content:flex-start}
+  .board-deco{width:190px;height:190px;order:2}
+  .shots{grid-template-columns:1fr 1fr}
+}
+@media (max-width:560px){
+  header.top nav{display:none}
+  .btn{font-size:19px;padding:15px 24px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <img src="icon.png" alt="">
+  <b>ShahmatAnalyst</b>
+  <nav><a href="#features">מה יש בה</a><a href="#install">התקנה</a><a href="#faq">שאלות</a></nav>
+</header>
+
+<div class="hero">
+  <div>
+    <h1>המאמן האישי שלך לשחמט</h1>
+    <p class="tag">תוכנה חינמית שמורידה את המשחקים שלך מ־Chess.com ומ־Lichess, מנתחת אותם עם Stockfish, ומסבירה כל טעות בעברית – כמו מאמן.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/shmuelAnalist/shahmatanalyst/releases/latest/download/ShahmatAnalyst-Setup.exe">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+        הורדה חינם
+      </a>
+      <small>למחשב עם Windows 10 / 11 · בערך 13MB · <a href="#install">איך מתקינים?</a></small>
+      <small class="mob">📱 גולשים מהטלפון? התוכנה למחשב בלבד – שלחו לעצמכם את הקישור לדף הזה ופתחו אותו במחשב.</small>
+      <div class="pills"><span class="pill">חינם לגמרי</span><span class="pill">בלי פרסומות</span><span class="pill">עברית ואנגלית</span><span class="pill">קוד פתוח</span></div>
+    </div>
+  </div>
+  <div class="board-deco" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+
+<div class="shots">
+  <figure>
+    <img src="shot-coach.jpg" alt="ניתוח משחק עם הסבר של המאמן ליד הלוח" loading="lazy" width="1440" height="900">
+    <figcaption><b>ניתוח משחק:</b> המאמן מסביר למה המהלך לא טוב, מה היה עדיף, וכלל אחד לזכור.</figcaption>
+  </figure>
+  <figure>
+    <img src="shot-play.jpg" alt="משחק נגד המאמן – המאמן עוצר לפני מהלך גרוע" loading="lazy" width="1440" height="900">
+    <figcaption><b>שחק עם המאמן:</b> לפני מהלך גרוע הוא עוצר אותך ונותן לך לחשוב שוב.</figcaption>
+  </figure>
+</div>
+
+<section id="features">
+  <h2>מה יש בתוכנה</h2>
+  <div class="grid">
+    <div class="card"><div class="ic">🔄</div><h3>סנכרון משחקים</h3><p>מכניסים שם משתמש ב־Chess.com או Lichess, והמשחקים נטענים לבד.</p></div>
+    <div class="card"><div class="ic">🎓</div><h3>מאמן שמדבר בעברית</h3><p>כל טעות מוסברת במילים: מה קרה, מה היה עדיף, ואיזה כלל לקחת מזה.</p></div>
+    <div class="card"><div class="ic">♟</div><h3>שחק עם המאמן</h3><p>משחק נגד Stockfish ברמה שבוחרים, מ־600 עד 2400. המאמן מזהיר לפני טעות.</p></div>
+    <div class="card"><div class="ic">➚</div><h3>חיצים ורגעים חשובים</h3><p>חץ למהלך הכי טוב בכל עמדה, ומעבר על הרגעים החשובים צעד אחרי צעד.</p></div>
+    <div class="card"><div class="ic">📖</div><h3>לוח ניתוח ופתיחות</h3><p>מה שיחקו מאסטרים, שחקני Lichess ואתה עצמך בכל עמדה, עם מנוע בזמן אמת.</p></div>
+    <div class="card"><div class="ic">📊</div><h3>הדפוסים שלי</h3><p>סטטיסטיקה על הטעויות החוזרות והפתיחות שלך, כדי לדעת על מה לעבוד.</p></div>
+  </div>
+</section>
+
+<section id="install">
+  <h2>התקנה – 3 צעדים</h2>
+  <ol class="steps">
+    <li><div><h3>מורידים</h3><p>לוחצים על <a href="https://github.com/shmuelAnalist/shahmatanalyst/releases/latest/download/ShahmatAnalyst-Setup.exe">הורדה חינם</a>, והקובץ <span class="ltr">ShahmatAnalyst-Setup.exe</span> יורד למחשב.</p></div></li>
+    <li><div><h3>מריצים את ההתקנה</h3><p>לחיצה כפולה על הקובץ שירד.</p>
+      <div class="warnbox">⚠ ייתכן שווינדוס יציג מסך כחול "Windows הגן על המחשב שלך". זה קורה לכל תוכנה חדשה בלי חתימה דיגיטלית בתשלום. לוחצים <b>מידע נוסף</b> ואז <b>הפעל בכל זאת</b>.</div></div></li>
+    <li><div><h3>מתחילים</h3><p>בהפעלה הראשונה בוחרים שפה, מכניסים שם משתמש, והתוכנה מורידה לבד את מנוע Stockfish ואת המשחקים שלך.</p></div></li>
+  </ol>
+</section>
+
+<section id="faq">
+  <h2>שאלות נפוצות</h2>
+  <details><summary>זה באמת חינם?</summary><p>כן. בלי תשלום, בלי מנוי ובלי פרסומות. זו תוכנה בקוד פתוח (רישיון GPLv3).</p></details>
+  <details><summary>זה בטוח?</summary><p>הקוד המלא פתוח לכל אחד ב־<a href="https://github.com/shmuelAnalist/shahmatanalyst">GitHub</a>. התוכנה רק מורידה את המשחקים הציבוריים שלך מ־Chess.com ומ־Lichess ומנתחת אותם במחשב שלך. אם האנטי־וירוס מתלונן, זו התראת שווא נפוצה בתוכנות חינמיות לא חתומות.</p></details>
+  <details><summary>צריך חשבון או סיסמה?</summary><p>לא. מספיק שם המשתמש שלך ב־Chess.com או ב־Lichess. התחברות ל־Lichess היא אופציונלית, רק בשביל ספריית הפתיחות.</p></details>
+  <details><summary>איפה נשמרים הנתונים שלי?</summary><p>רק במחשב שלך. שום דבר לא נשלח לשרת שלנו – אין לנו שרת.</p></details>
+  <details><summary>יש גרסה למק או לטלפון?</summary><p>כרגע רק ל־Windows 10 ו־11.</p></details>
+  <details><summary>איך מקבלים עדכונים?</summary><p>כשיוצאת גרסה חדשה, התוכנה מודיעה על זה בהגדרות עם כפתור להורדה.</p></details>
+</section>
+
+<div class="final">
+  <a class="btn" href="https://github.com/shmuelAnalist/shahmatanalyst/releases/latest/download/ShahmatAnalyst-Setup.exe">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+    הורדה חינם ל־Windows
+  </a>
+</div>
+
+<footer>
+  ShahmatAnalyst · תוכנה חופשית בקוד פתוח (GPLv3) · <a href="https://github.com/shmuelAnalist/shahmatanalyst">קוד המקור</a> · <a href="https://github.com/shmuelAnalist/shahmatanalyst/releases">כל הגרסאות</a><br>
+  מנוע הניתוח: <a href="https://stockfishchess.org">Stockfish</a>. ShahmatAnalyst לא קשורה ל־Chess.com, ל־Lichess או ל־ChessBase.
+</footer>
+
+</div>
+</body>
+</html>
