@@ -92,6 +92,11 @@ summary{cursor:pointer;font-weight:700;font-size:17px}
 details p{margin:8px 0 2px;color:var(--muted);font-size:15.5px}
 
 .final{text-align:center;padding:44px 0 20px}
+.fb{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 24px}
+.fb h2{margin:0 0 6px}
+.fb p{margin:0;color:var(--muted);max-width:560px}
+.btn-ghost{background:transparent;color:var(--accent);border:2px solid var(--accent);box-shadow:none;font-size:18px;padding:12px 24px}
+.btn-ghost:hover{background:var(--accent-soft);color:var(--accent)}
 footer{border-top:1px solid var(--line);margin-top:34px;padding:22px 0 40px;color:var(--muted);font-size:14px;text-align:center}
 footer a{color:var(--muted)}
 
@@ -115,7 +120,7 @@ footer a{color:var(--muted)}
 <header class="top">
   <img src="icon.png" alt="">
   <b>ShahmatAnalyst</b>
-  <nav><a href="#features">מה יש בה</a><a href="#install">התקנה</a><a href="#faq">שאלות</a></nav>
+  <nav><a href="#features">מה יש בה</a><a href="#install">התקנה</a><a href="#faq">שאלות</a><a href="#feedback">משוב</a></nav>
 </header>
 
 <div class="hero">
@@ -178,6 +183,16 @@ footer a{color:var(--muted)}
   <details><summary>איך מקבלים עדכונים?</summary><p>כשיוצאת גרסה חדשה, התוכנה מודיעה על זה בהגדרות עם כפתור להורדה.</p></details>
 </section>
 
+<section id="feedback">
+  <div class="fb">
+    <div>
+      <h2>יש לך רעיון? מצאת באג?</h2>
+      <p>התוכנה משתפרת בזכות מי שמשתמש בה. ספרו לנו מה עובד, מה לא, ומה הייתם רוצים שיהיה בה – כל הודעה נקראת.</p>
+    </div>
+    <a class="btn btn-ghost" href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener">💬 שליחת משוב</a>
+  </div>
+</section>
+
 <div class="final">
   <a class="btn" href="https://github.com/shmuelAnalist/shahmatanalyst/releases/latest/download/ShahmatAnalyst-Setup.exe">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
@@ -186,7 +201,7 @@ footer a{color:var(--muted)}
 </div>
 
 <footer>
-  ShahmatAnalyst · תוכנה חופשית בקוד פתוח (GPLv3) · <a href="https://github.com/shmuelAnalist/shahmatanalyst">קוד המקור</a> · <a href="https://github.com/shmuelAnalist/shahmatanalyst/releases">כל הגרסאות</a><br>
+  ShahmatAnalyst · תוכנה חופשית בקוד פתוח (GPLv3) · <a href="https://github.com/shmuelAnalist/shahmatanalyst">קוד המקור</a> · <a href="https://github.com/shmuelAnalist/shahmatanalyst/releases">כל הגרסאות</a> · <a href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener">משוב</a><br>
   מנוע הניתוח: <a href="https://stockfishchess.org">Stockfish</a>. ShahmatAnalyst לא קשורה ל־Chess.com, ל־Lichess או ל־ChessBase.
 </footer>
 
