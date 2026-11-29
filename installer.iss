@@ -1,6 +1,6 @@
 ; Inno Setup script for ShahmatAnalyst (https://jrsoftware.org/isinfo.php)
 ; Installs for the current user only - no administrator rights needed.
-#define AppVer "1.1.0"
+#define AppVer "1.1.1"
 
 [Setup]
 AppId={{9D4E2A71-5B3C-4F8E-A6D2-1C7B8E3F5A49}

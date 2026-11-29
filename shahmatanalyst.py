@@ -13,15 +13,17 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, quote, urlencode
 
 APP_NAME = "ShahmatAnalyst"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 # JSON file with {"version": "1.0.1", "url": "...download page...", "notes_he": "...", "notes_en": "..."}.
 # Leave empty to disable the update check.
 GITHUB_REPO = "shmuelAnalist/shahmatanalyst"          # e.g. "your-name/shahmatanalyst" - source code, releases and update check
 UPDATE_URL = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/version.json" if GITHUB_REPO else ""
 SOURCE_URL = f"https://github.com/{GITHUB_REPO}" if GITHUB_REPO else ""
+FEEDBACK_URL = "https://docs.google.com/forms/d/e/1FAIpQLSddCeHRIzVbrqb9nSeWxfWic6evUxh2jlFqdGLWhHTzI5zrKA/viewform"
+FEEDBACK_VERSION_ENTRY = "entry.678545983"   # e.g. "entry.123456789" - fills the version field of the feedback form
 
 FROZEN = getattr(sys, "frozen", False)
-# program files (index.html, openings.tsv, icon) - inside the exe when packaged
+# program files (app.html, openings.tsv, icon) - inside the exe when packaged
 RES = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__)))
 APP_DIR = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 
@@ -1228,7 +1230,7 @@ def check_update():
     ver = lambda v: tuple(int(x) for x in re.findall(r"\d+", v or "0")[:3])
     return {"available": bool(d) and ver(d.get("version")) > ver(APP_VERSION), **d}
 
-SAFE_LINK = re.compile(r"^https://([a-z0-9-]+\.)*(lichess\.org|chess\.com|stockfishchess\.org|github\.com)/")
+SAFE_LINK = re.compile(r"^https://([a-z0-9-]+\.)*(lichess\.org|chess\.com|stockfishchess\.org|github\.com|docs\.google\.com)/")
 
 def open_external(url):
     if SAFE_LINK.match(url or ""):
@@ -1305,7 +1307,10 @@ class Handler(BaseHTTPRequestHandler):
             elif p in ("/", "/index.html"):
                 if "mode=window" in self.path:
                     print("Window requested the page:", self.headers.get("User-Agent", "")[:120], flush=True)
-                self.send_file(os.path.join(RES, "index.html"), "text/html; charset=utf-8")
+                ui = os.path.join(RES, "app.html")
+                if not os.path.isfile(ui):          # older file name
+                    ui = os.path.join(RES, "index.html")
+                self.send_file(ui, "text/html; charset=utf-8")
             elif p == "/oauth/callback":
                 he = get_settings().get("lang", "he") != "en"
                 try:
@@ -1327,7 +1332,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"app": APP_NAME, "version": APP_VERSION, "pid": os.getpid()})
             elif p == "/api/about":
                 self.send_json({"app": APP_NAME, "version": APP_VERSION, "data": DATA, "engine": find_engine() or "",
-                                "window": WINDOW_MODE, "update": bool(UPDATE_URL), "source": SOURCE_URL})
+                                "window": WINDOW_MODE, "update": bool(UPDATE_URL), "source": SOURCE_URL,
+                                "feedback": FEEDBACK_URL + (f"?usp=pp_url&{FEEDBACK_VERSION_ENTRY}={quote(APP_VERSION)}" if FEEDBACK_VERSION_ENTRY else "")})
             elif p == "/api/update":
                 self.send_json(check_update())
             elif p == "/api/lichess/status":

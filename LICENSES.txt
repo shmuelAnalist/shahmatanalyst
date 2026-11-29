@@ -36,4 +36,4 @@ Game data is downloaded from the public Chess.com API and the Lichess API.
 ShahmatAnalyst is not affiliated with Chess.com, Lichess or ChessBase.
 
 Because ShahmatAnalyst includes python-chess (GPLv3), if you distribute ShahmatAnalyst you must
-also make its source code (shahmatanalyst.py, index.html) available under the GPLv3.
+also make its source code (shahmatanalyst.py, coach.py, app.html) available under the GPLv3.

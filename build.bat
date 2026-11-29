@@ -53,7 +53,7 @@ taskkill /F /T /IM ChessAnalyst.exe >nul 2>nul
 taskkill /F /T /IM Kibitz.exe >nul 2>nul
 timeout /t 2 /nobreak >nul
 %PY% -m PyInstaller --noconfirm --clean --onedir --windowed --name ShahmatAnalyst --icon icon.ico ^
-  --add-data "index.html;." --add-data "openings.tsv;." --add-data "icon.png;." --add-data "icon.ico;." --add-data "pieces;pieces" --add-data "LICENSES.txt;." --collect-all webview --collect-all clr_loader --collect-all pythonnet ^
+  --add-data "app.html;." --add-data "openings.tsv;." --add-data "icon.png;." --add-data "icon.ico;." --add-data "pieces;pieces" --add-data "LICENSES.txt;." --collect-all webview --collect-all clr_loader --collect-all pythonnet ^
   shahmatanalyst.py
 if errorlevel 1 ( echo Build failed. & pause & exit /b 1 )
 rem antivirus programs sometimes delete a freshly built exe right away
