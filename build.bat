@@ -115,6 +115,9 @@ if defined ISCC echo    Inno Setup: %ISCC%
 if defined ISCC (
   "%ISCC%" installer.iss
   echo    Installer created: dist\ShahmatAnalyst-Setup.exe
+  rem the same file again under a second name: the in-app update downloads this one, so GitHub counts updates apart from new installs
+  copy /y "dist\ShahmatAnalyst-Setup.exe" "dist\ShahmatAnalyst-Update.exe" >nul && echo    Update file created: dist\ShahmatAnalyst-Update.exe
+  echo    Upload BOTH files to the GitHub release.
 ) else (
   echo    Inno Setup was not found - skipping the installer.
   echo    ^(If it is installed, your antivirus may have removed ISCC.exe - reinstall Inno Setup.^)

@@ -1,6 +1,6 @@
 {
   "version": "1.1.2",
-  "url": "https://github.com/shmuelAnalist/shahmatanalyst/releases/latest/download/ShahmatAnalyst-Setup.exe",
+  "url": "https://github.com/shmuelAnalist/shahmatanalyst/releases/latest/download/ShahmatAnalyst-Update.exe",
   "notes_he": "דירוג מהלכים כמו ב-chess.com (פספוס, נהדר, מבריק), כתיב מהלכים בעברית, הסברים טובים יותר של המאמן וסנכרון chess.com יציב יותר",
   "notes_en": "chess.com-style move ratings (Miss, Great, Brilliant), Hebrew move notation, better coach explanations and a more reliable chess.com sync"
 }
