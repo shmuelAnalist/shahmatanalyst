@@ -278,7 +278,7 @@ he:{
  'set.userOk':'✓ נמצא','set.userBad':'✗ לא נמצא משתמש כזה','set.checking':'בודק…',
  'imp.title':'ייבוא PGN','imp.hint':'הדבק PGN של משחק אחד או יותר, או בחר קבצים.','imp.go':'ייבא ונתח','imp.cancel':'ביטול',
  'q.bye':'התוכנה נסגרה. אפשר לסגור את הלשונית.',
- 'upd.new':'יש גרסה חדשה: {v}','upd.get':'להורדה',
+ 'upd.new':'יש גרסה חדשה: {v}','upd.get':'לעדכן עכשיו','upd.dl':'מוריד את העדכון... {p}','upd.inst':'מתקין – התוכנה תיסגר ותיפתח מחדש בעוד רגע','upd.err':'העדכון האוטומטי לא הצליח – פותח את דף ההורדה',
  'w.hello':'ברוך הבא ל־ShahmatAnalyst','w.langQ':'באיזו שפה?','w.intro':'ShahmatAnalyst מוריד את המשחקים שלך, מנתח אותם עם Stockfish על המחשב שלך, ומראה לך בדיוק איפה אתה טועה ואיך להשתפר.',
  'w.acc':'החשבונות שלך','w.accHint':'מלא לפחות אחד. אפשר לשנות אחר כך בהגדרות.','w.liOr':'או','w.liBtn':'התחבר עם Lichess (מומלץ)','w.liWhy':'החיבור ל־Lichess חינמי ונותן גם גישה למאגר משחקי המאסטרים.',
  'w.eng':'מנוע הניתוח','w.engHint':'ShahmatAnalyst משתמש ב־Stockfish, המנוע החזק בעולם. הוא חינמי ויורד פעם אחת (בערך 100MB).','w.engOk':'Stockfish מותקן ✓','w.engDl':'מוריד… {p}%','w.engErr':'ההורדה נכשלה. בדוק את החיבור לאינטרנט ונסה שוב.',
@@ -330,7 +330,7 @@ en:{
  'set.userOk':'✓ found','set.userBad':'✗ no such user','set.checking':'checking…',
  'imp.title':'Import PGN','imp.hint':'Paste the PGN of one or more games, or choose files.','imp.go':'Import and analyze','imp.cancel':'Cancel',
  'q.bye':'The program has stopped. You can close this tab.',
- 'upd.new':'A new version is available: {v}','upd.get':'Download',
+ 'upd.new':'A new version is available: {v}','upd.get':'Update now','upd.dl':'Downloading the update... {p}','upd.inst':'Installing – the program will close and reopen in a moment','upd.err':'The automatic update failed – opening the download page',
  'w.hello':'Welcome to ShahmatAnalyst','w.langQ':'Which language?','w.intro':'ShahmatAnalyst downloads your games, analyzes them with Stockfish on your own computer, and shows you exactly where you go wrong and how to improve.',
  'w.acc':'Your accounts','w.accHint':'Fill in at least one. You can change this later in Settings.','w.liOr':'or','w.liBtn':'Log in with Lichess (recommended)','w.liWhy':'Connecting Lichess is free and also unlocks the master games database.',
  'w.eng':'Analysis engine','w.engHint':'ShahmatAnalyst uses Stockfish, the strongest chess engine in the world. It is free and downloads once (about 100 MB).','w.engOk':'Stockfish is installed ✓','w.engDl':'Downloading… {p}%','w.engErr':'The download failed. Check your internet connection and try again.',
@@ -969,7 +969,7 @@ async function loadSettings(){const s=await api('/api/settings');SETTINGS=s;appl
 
 /* ---------- update banner ---------- */
 function showUpdate(u){const d=$('#upd');d.hidden=false;d.innerHTML=`${t('upd.new',{v:esc(u.version)})} <span class="st">${esc(LANG==='he'?u.notes_he||'':u.notes_en||'')}</span> <button class="primary mini" id="updGo">${t('upd.get')}</button> <button class="mini" id="updX">✕</button>`;
- $('#updGo').onclick=()=>api('/api/open',{url:u.url});$('#updX').onclick=()=>d.hidden=true;}
+ $('#updGo').onclick=async()=>{const st=d.querySelector('.st'),go=$('#updGo');const fb=()=>{toast(t('upd.err'));api('/api/open',{url:u.url});go.disabled=false;};let r;try{r=await api('/api/update/install',{url:u.url});}catch(e){r={fallback:true};}if(!r||!r.ok){if(r&&r.fallback)api('/api/open',{url:u.url});else fb();return;}go.disabled=true;const tk=async()=>{let q;try{q=await api('/api/update/progress');}catch(e){return;}if(q.state==='error'){fb();return;}if(q.state==='installing'){st.textContent=t('upd.inst');return;}st.textContent=t('upd.dl',{p:q.total?Math.round(100*q.done/q.total)+'%':Math.round(q.done/1048576)+' MB'});setTimeout(tk,500);};tk();};$('#updX').onclick=()=>d.hidden=true;}
 
 /* ---------- welcome wizard ---------- */
 const WIZ={step:0,onEngine:null};

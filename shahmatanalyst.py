@@ -1401,6 +1401,50 @@ def check_update():
     ver = lambda v: tuple(int(x) for x in re.findall(r"\d+", v or "0")[:3])
     return {"available": bool(d) and ver(d.get("version")) > ver(APP_VERSION), **d}
 
+# ---- one-click update: download the new installer and run it silently, then the installer reopens the app ----
+_UPD_DL = {"state": "idle", "done": 0, "total": 0, "error": ""}
+UPDATE_EXE = re.compile(r"^https://github\.com/" + re.escape(GITHUB_REPO) + r"/releases/[A-Za-z0-9._/-]+\.exe$") if GITHUB_REPO else None
+
+def _update_worker(url):
+    import subprocess, tempfile
+    try:
+        path = os.path.join(tempfile.gettempdir(), "ShahmatAnalyst-Setup.exe")
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=60) as r, open(path + ".part", "wb") as f:
+            _UPD_DL["total"] = int(r.headers.get("Content-Length") or 0)
+            while True:
+                chunk = r.read(256 * 1024)
+                if not chunk:
+                    break
+                f.write(chunk)
+                _UPD_DL["done"] += len(chunk)
+        if _UPD_DL["total"] and _UPD_DL["done"] < _UPD_DL["total"]:
+            raise IOError("download incomplete")
+        os.replace(path + ".part", path)
+        _UPD_DL["state"] = "installing"
+        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        subprocess.Popen([path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"],
+                         close_fds=True, creationflags=flags)
+        time.sleep(2)                    # let the page show "installing" before the window closes
+        try:
+            ENGINE.quit()
+        except Exception:
+            pass
+        os._exit(0)
+    except Exception as e:
+        traceback.print_exc()
+        _UPD_DL.update(state="error", error=str(e))
+
+def start_update_install(url):
+    """Only an installed (frozen) Windows copy updates itself, and only from this project's own GitHub releases."""
+    if not (FROZEN and os.name == "nt" and UPDATE_EXE and UPDATE_EXE.match(url or "")):
+        return {"ok": False, "fallback": True}
+    if _UPD_DL["state"] in ("downloading", "installing"):
+        return {"ok": True}
+    _UPD_DL.update(state="downloading", done=0, total=0, error="")
+    threading.Thread(target=_update_worker, args=(url,), daemon=True).start()
+    return {"ok": True}
+
 SAFE_LINK = re.compile(r"^https://([a-z0-9-]+\.)*(lichess\.org|chess\.com|stockfishchess\.org|github\.com|docs\.google\.com)/")
 
 def open_external(url):
@@ -1507,6 +1551,8 @@ class Handler(BaseHTTPRequestHandler):
                                 "feedback": FEEDBACK_URL + (f"?usp=pp_url&{FEEDBACK_VERSION_ENTRY}={quote(APP_VERSION)}" if FEEDBACK_VERSION_ENTRY else "")})
             elif p == "/api/update":
                 self.send_json(check_update())
+            elif p == "/api/update/progress":
+                self.send_json(dict(_UPD_DL))
             elif p == "/api/lichess/status":
                 s_ = get_settings()
                 self.send_json({"connected": bool(s_.get("lichess_token")), "account": s_.get("lichess_account", ""),
@@ -1558,6 +1604,8 @@ class Handler(BaseHTTPRequestHandler):
             elif p == "/api/lichess/logout":
                 lichess_logout()
                 self.send_json({"ok": True})
+            elif p == "/api/update/install":
+                self.send_json(start_update_install(b.get("url", "")))
             elif p == "/api/open":
                 self.send_json({"ok": open_external(b.get("url", ""))})
             elif p == "/api/import":

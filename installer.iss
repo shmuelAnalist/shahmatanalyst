@@ -21,6 +21,10 @@ WizardStyle=modern
 ; always show the welcome page, also when updating an existing install
 DisableWelcomePage=no
 AppVerName=ShahmatAnalyst {#AppVer}
+; updating over an installed copy: close the running program, keep the folder, skip the extra pages
+CloseApplications=force
+RestartApplications=no
+DisableDirPage=auto
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -46,3 +50,19 @@ Name: "{autodesktop}\ShahmatAnalyst"; Filename: "{app}\ShahmatAnalyst.exe"; Task
 
 [Run]
 Filename: "{app}\ShahmatAnalyst.exe"; Description: "{cm:LaunchProgram,ShahmatAnalyst}"; Flags: nowait postinstall skipifsilent
+; a silent update started from inside the program reopens it by itself
+Filename: "{app}\ShahmatAnalyst.exe"; Flags: nowait; Check: WizardSilent
+
+[Code]
+function IsUpgrade(): Boolean;
+var K: String;
+begin
+  K := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{9D4E2A71-5B3C-4F8E-A6D2-1C7B8E3F5A49}_is1';
+  Result := RegKeyExists(HKCU, K) or RegKeyExists(HKLM, K);
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  { an update only needs: welcome -> install -> finish }
+  Result := IsUpgrade() and ((PageID = wpSelectTasks) or (PageID = wpReady));
+end;
