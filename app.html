@@ -40,7 +40,7 @@ th{color:var(--muted);font-weight:600;font-size:12px}
 tbody tr{cursor:pointer} tbody tr:hover{background:var(--accent-soft)}
 .res-win{color:var(--best);font-weight:700}.res-loss{color:var(--blun);font-weight:700}.res-draw{color:var(--muted);font-weight:700}
 .chip{display:inline-block;min-width:22px;padding:1px 6px;border-radius:10px;font-size:12px;font-weight:700;text-align:center;color:#fff}
-.c-blun{background:var(--blun)}.c-mist{background:var(--mist)}.c-inacc{background:var(--inacc);color:#222}
+.c-blun{background:var(--blun)}.c-mist{background:var(--mist)}.c-inacc{background:var(--inacc);color:#222}.c-miss{background:#d0605e}.c-great{background:#5c8bb0}.c-brill{background:#1baca6}.chip.zero{opacity:.35}
 .st{font-size:12px;color:var(--muted)}
 .filters{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
 select,input,textarea{font:inherit;font-size:14px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
@@ -97,11 +97,11 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 .moves{direction:ltr;font-family:var(--f-mono);font-size:13.5px;max-height:300px;overflow:auto;display:grid;grid-template-columns:38px 1fr 1fr;row-gap:2px}
 .moves .n{color:var(--muted)} .moves .m{padding:1px 5px;border-radius:4px;cursor:pointer}
 .moves .m:hover{background:var(--accent-soft)} .moves .m.cur{background:var(--accent);color:#fff}
-.sym-blunder{color:var(--blun);font-weight:700}.sym-mistake{color:var(--mist);font-weight:700}.sym-inaccuracy{color:#b8860b;font-weight:700}
+.sym-blunder{color:var(--blun);font-weight:700}.sym-miss{color:#d0605e;font-weight:700}.sym-brilliant{color:#1baca6;font-weight:800}.sym-great{color:#5c8bb0;font-weight:800}.sym-mistake{color:var(--mist);font-weight:700}.sym-inaccuracy{color:#b8860b;font-weight:700}
 .graph{width:100%;height:120px;cursor:pointer;direction:ltr}
 .verdict{display:flex;gap:10px;align-items:flex-start}
 .badge{padding:3px 9px;border-radius:12px;font-weight:700;font-size:13px;color:#fff;white-space:nowrap}
-.b-best{background:var(--best)}.b-book{background:var(--book)}.b-ok{background:#6b8f71}.b-inaccuracy{background:var(--inacc);color:#222}.b-mistake{background:var(--mist)}.b-blunder{background:var(--blun)}
+.b-best{background:var(--best)}.b-book{background:var(--book)}.b-ok{background:#6b8f71}.b-inaccuracy{background:var(--inacc);color:#222}.b-mistake{background:var(--mist)}.b-blunder{background:var(--blun)}.b-excellent{background:#6aa84f}.b-miss{background:#d0605e}.b-brilliant{background:#1baca6}.b-great{background:#5c8bb0}
 .pv{font-family:var(--f-mono);direction:ltr;font-size:13px;color:var(--muted)}
 .navbtns{display:flex;gap:6px;flex-wrap:wrap}
 .coach h4{margin:10px 0 4px;font-size:14px}
@@ -113,6 +113,11 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 .coach ul{margin:4px 0;padding-inline-start:20px}.coach li{margin:3px 0;font-size:14px}
 .coach-says{margin-top:8px;padding:8px 10px;background:var(--bg);border-radius:6px;font-size:13.5px;line-height:1.55}
 .coach-says p{margin:4px 0}
+body.note-he .ltr,body.note-he .moves,body.note-he .pv,body.note-he .varline,body.note-he .san,body.note-he .abmoves{direction:rtl;text-align:right}
+body.note-he .moves{font-family:inherit}
+body.note-he .navbtns .ltr{direction:ltr}
+body.note-he .n{direction:ltr;unicode-bidi:isolate}body.note-he .moves .n{text-align:right}
+body.note-he [class^=sym-]{direction:ltr;unicode-bidi:isolate;display:inline-block}
 #tab-play .form{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}
 #tab-play .chk{display:flex;gap:6px;align-items:center}
 .navbtns button.on{background:var(--accent-soft);border-color:var(--accent)}
@@ -245,12 +250,12 @@ he:{
  'res.win':'ניצחון','res.loss':'הפסד','res.draw':'תיקו','state.new':'חדש','state.queued':'בתור','state.error':'שגיאה',
  'v.pick':'בחר משחק מהרשימה.','v.myAcc':'הדיוק שלך','v.analyze':'נתח את המשחק הזה','v.inQueue':'המשחק בתור לניתוח…','v.failed':'הניתוח נכשל. נסה שוב.',
  'v.first':'⏮','v.flip':'הפוך לוח','v.nextErr':'הטעות הבאה שלי','v.toBoard':'פתח בלוח ניתוח',
- 'v.arrows':'חיצים','v.arrowNow':'החץ הירוק על הלוח: המהלך הכי טוב בעמדה הזו הוא {m}','b.feedback':'💬 שלח משוב','b.feedback.t':'רעיון, באג או שאלה? כל משוב עוזר לשפר את התוכנה','set.license':'רישיון','set.licTxt':'תוכנה חופשית בקוד פתוח (GPLv3). מותר להשתמש, לשתף ולשנות.','set.source':'קוד המקור ב־GitHub','c.copy':'העתק','c.copyPgn':'העתק PGN','c.nextMom':'הרגע הבא ▶','c.prevMom':'◀ הקודם','c.momN':'רגע {i} מתוך {n}','c.noNext':'אין עוד רגעים של המאמן אחרי המהלך הזה','c.noPrev':'אין רגעים לפני המהלך הזה','c.start':'עבור על הרגעים החשובים עם המאמן ({n})','c.copyAll':'העתק את כל סיכום המאמן','c.selAll':'בחר הכל','c.copied':'הועתק ✓','c.copyFail':'ההעתקה נכשלה, נסה Ctrl+C','v.tryHint':'אפשר להזיז כלים על הלוח (לגרור או ללחוץ) ולבדוק מהלכים אחרים','v.var':'🔎 ניסיון מהלכים (וריאציה)','v.varHint':'אפשר להמשיך להזיז כלים (לגרור או ללחוץ), ולנווט בחצים. החץ הירוק הוא המהלך שהמנוע ממליץ.','v.engCont':'המשך לפי המנוע:','v.varToAB':'פתח בלוח הניתוח','v.explore':'מצב חקירה','v.eval':'הערכה','v.exploreHint':'אפשר לגרור כלי או ללחוץ עליו ואז על משבצת כדי לנסות מהלכים.','v.back':'חזור למשחק',
+ 'v.arrows':'חיצים','v.arrowNow':'החץ הירוק על הלוח: המהלך הכי טוב בעמדה הזו הוא {m}','b.feedback':'💬 שלח משוב','b.feedback.t':'רעיון, באג או שאלה? כל משוב עוזר לשפר את התוכנה','set.notation':'כתיב המהלכים','set.notEn':'אנגלית (Nf3, e4)','set.notHe':'עברית באותיות (פ-ו3, דxה5)','set.notHeF':'עברית עם ציורי כלים (♘ו3, דxה5)','set.notHint':'איך לכתוב מהלכים, משבצות והסברי המאמן','set.license':'רישיון','set.licTxt':'תוכנה חופשית בקוד פתוח (GPLv3). מותר להשתמש, לשתף ולשנות.','set.source':'קוד המקור ב־GitHub','c.copy':'העתק','c.copyPgn':'העתק PGN','c.nextMom':'הרגע הבא ▶','c.prevMom':'◀ הקודם','c.momN':'רגע {i} מתוך {n}','c.noNext':'אין עוד רגעים של המאמן אחרי המהלך הזה','c.noPrev':'אין רגעים לפני המהלך הזה','c.start':'עבור על הרגעים החשובים עם המאמן ({n})','c.copyAll':'העתק את כל סיכום המאמן','c.selAll':'בחר הכל','c.copied':'הועתק ✓','c.copyFail':'ההעתקה נכשלה, נסה Ctrl+C','v.tryHint':'אפשר להזיז כלים על הלוח (לגרור או ללחוץ) ולבדוק מהלכים אחרים','v.var':'🔎 ניסיון מהלכים (וריאציה)','v.varHint':'אפשר להמשיך להזיז כלים (לגרור או ללחוץ), ולנווט בחצים. החץ הירוק הוא המהלך שהמנוע ממליץ.','v.engCont':'המשך לפי המנוע:','v.varToAB':'פתח בלוח הניתוח','v.explore':'מצב חקירה','v.eval':'הערכה','v.exploreHint':'אפשר לגרור כלי או ללחוץ עליו ואז על משבצת כדי לנסות מהלכים.','v.back':'חזור למשחק',
  'v.start':'עמדת הפתיחה. השתמש בחצים (← →) או לחץ על מהלך. אפשר גם להזיז כלים על הלוח כדי לבדוק רעיונות.','v.notAnalyzed':'המשחק עוד לא נותח.',
  'v.mine':'המהלך שלך','v.opp':'מהלך של היריב','v.evalAfter':'הערכה אחרי','v.best':'המהלך הכי טוב היה','v.oppShould':'היריב היה צריך לשחק','v.show':'הראה',
  'v.oppErr':'זו טעות של היריב, לא שלך.','v.used':'ניצלת אותה: {m} היה מהלך טוב.','v.check':'בדוק את התשובה שלך: {m}.',
  'adv.me':'יתרון לך','adv.opp':'יתרון ליריב','adv.eq':'שוויון',
- 'cls.best':'המהלך הכי טוב','cls.book':'מהלך פתיחה','cls.ok':'מהלך טוב','cls.inaccuracy':'אי־דיוק ?!','cls.mistake':'טעות ?','cls.blunder':'בלנדר ??',
+ 'cls.best':'המהלך הכי טוב','cls.brilliant':'מהלך מבריק !!','cls.excellent':'מצוין','cls.miss':'פספוס ✗','cls.great':'מהלך נהדר !','cls.book':'מהלך פתיחה','cls.ok':'מהלך טוב','cls.inaccuracy':'אי־דיוק ?!','cls.mistake':'טעות ?','cls.blunder':'בלנדר ??',
  'tag.missed_mate':'פספסת מט','tag.allowed_mate':'נתת ליריב מט','tag.hung_piece':'השארת כלי שאפשר לאכול','tag.missed_capture':'פספסת הכאה שזוכה בחומר','tag.missed_check':'פספסת שח חזק','tag.missed_fork':'פספסת מזלג','tag.allowed_fork':'אפשרת ליריב מזלג','tag.discovered':'קו שנפתח (התקפה מגולה)','tag.endgame':'טעות בסיום',
  'otag.missed_mate':'היריב פספס מט','otag.allowed_mate':'היריב נתן לך מט','otag.hung_piece':'היריב השאיר כלי שאפשר לאכול','otag.missed_capture':'היריב פספס הכאה שזוכה בחומר','otag.missed_check':'היריב פספס שח חזק','otag.missed_fork':'היריב פספס מזלג','otag.allowed_fork':'היריב אפשר לך מזלג','otag.discovered':'קו שנפתח (התקפה מגולה)','otag.endgame':'טעות בסיום',
  'src.mine':'המשחקים שלי','src.masters':'מאסטרים','src.lichess':'Lichess',
@@ -297,12 +302,12 @@ en:{
  'res.win':'Win','res.loss':'Loss','res.draw':'Draw','state.new':'New','state.queued':'Queued','state.error':'Error',
  'v.pick':'Pick a game from the list.','v.myAcc':'Your accuracy','v.analyze':'Analyze this game','v.inQueue':'Waiting in the analysis queue…','v.failed':'The analysis failed. Try again.',
  'v.first':'⏮','v.flip':'Flip board','v.nextErr':'My next mistake','v.toBoard':'Open in analysis board',
- 'v.arrows':'Arrows','v.arrowNow':'The green arrow on the board: the best move in this position is {m}','b.feedback':'💬 Send feedback','b.feedback.t':'An idea, a bug or a question? Every note helps make the program better','set.license':'License','set.licTxt':'Free and open-source software (GPLv3). You may use, share and change it.','set.source':'Source code on GitHub','c.copy':'Copy','c.copyPgn':'Copy PGN','c.nextMom':'Next moment ▶','c.prevMom':'◀ Previous','c.momN':'moment {i} of {n}','c.noNext':'No more coach moments after this move','c.noPrev':'No coach moments before this move','c.start':'Go through the key moments with the coach ({n})','c.copyAll':'Copy the whole coach summary','c.selAll':'Select all','c.copied':'Copied ✓','c.copyFail':'Copy failed, try Ctrl+C','v.tryHint':'You can move pieces on the board (drag or click) to try other moves','v.var':'🔎 Trying moves (variation)','v.varHint':'Keep moving pieces (drag or click) and use the arrows to step. The green arrow is the engine\'s suggestion.','v.engCont':'Engine continuation:','v.varToAB':'Open in analysis board','v.explore':'Exploring','v.eval':'Eval','v.exploreHint':'Click a piece, then a square, to try moves.','v.back':'Back to the game',
+ 'v.arrows':'Arrows','v.arrowNow':'The green arrow on the board: the best move in this position is {m}','b.feedback':'💬 Send feedback','b.feedback.t':'An idea, a bug or a question? Every note helps make the program better','set.notation':'Move notation','set.notEn':'English (Nf3, e4)','set.notHe':'Hebrew letters (פ-ו3, דxה5)','set.notHeF':'Hebrew with piece icons (♘ו3, דxה5)','set.notHint':'How moves, squares and the coach texts are written','set.license':'License','set.licTxt':'Free and open-source software (GPLv3). You may use, share and change it.','set.source':'Source code on GitHub','c.copy':'Copy','c.copyPgn':'Copy PGN','c.nextMom':'Next moment ▶','c.prevMom':'◀ Previous','c.momN':'moment {i} of {n}','c.noNext':'No more coach moments after this move','c.noPrev':'No coach moments before this move','c.start':'Go through the key moments with the coach ({n})','c.copyAll':'Copy the whole coach summary','c.selAll':'Select all','c.copied':'Copied ✓','c.copyFail':'Copy failed, try Ctrl+C','v.tryHint':'You can move pieces on the board (drag or click) to try other moves','v.var':'🔎 Trying moves (variation)','v.varHint':'Keep moving pieces (drag or click) and use the arrows to step. The green arrow is the engine\'s suggestion.','v.engCont':'Engine continuation:','v.varToAB':'Open in analysis board','v.explore':'Exploring','v.eval':'Eval','v.exploreHint':'Click a piece, then a square, to try moves.','v.back':'Back to the game',
  'v.start':'Starting position. Use the arrow keys or click a move. You can also move pieces on the board to test ideas.','v.notAnalyzed':'This game has not been analyzed yet.',
  'v.mine':'Your move','v.opp':"Opponent's move",'v.evalAfter':'Eval after','v.best':'Best move was','v.oppShould':'Your opponent should have played','v.show':'Show',
  'v.oppErr':"This is your opponent's mistake, not yours.",'v.used':'You punished it: {m} was a good reply.','v.check':'Check your reply: {m}.',
  'adv.me':'You are better','adv.opp':'Opponent is better','adv.eq':'Equal',
- 'cls.best':'Best move','cls.book':'Book move','cls.ok':'Good move','cls.inaccuracy':'Inaccuracy ?!','cls.mistake':'Mistake ?','cls.blunder':'Blunder ??',
+ 'cls.best':'Best move','cls.brilliant':'Brilliant !!','cls.excellent':'Excellent','cls.miss':'Miss ✗','cls.great':'Great move !','cls.book':'Book move','cls.ok':'Good move','cls.inaccuracy':'Inaccuracy ?!','cls.mistake':'Mistake ?','cls.blunder':'Blunder ??',
  'tag.missed_mate':'Missed a mate','tag.allowed_mate':'Allowed a mate','tag.hung_piece':'Left a piece hanging','tag.missed_capture':'Missed a winning capture','tag.missed_check':'Missed a strong check','tag.missed_fork':'Missed a fork','tag.allowed_fork':'Allowed a fork','tag.discovered':'Discovered attack','tag.endgame':'Endgame mistake',
  'otag.missed_mate':'Opponent missed a mate','otag.allowed_mate':'Opponent allowed you a mate','otag.hung_piece':'Opponent left a piece hanging','otag.missed_capture':'Opponent missed a winning capture','otag.missed_check':'Opponent missed a strong check','otag.missed_fork':'Opponent missed a fork','otag.allowed_fork':'Opponent allowed you a fork','otag.discovered':'Discovered attack','otag.endgame':'Endgame mistake',
  'src.mine':'My games','src.masters':'Masters','src.lichess':'Lichess',
@@ -341,7 +346,7 @@ const $=s=>document.querySelector(s);
 const api=async(p,body)=>{const r=await fetch(p,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});return r.json();};
 const toast=(txt,ms=3500)=>{const d=document.createElement('div');d.className='toast';d.textContent=txt;document.body.appendChild(d);setTimeout(()=>d.remove(),ms);};
 const WINDOW=new URLSearchParams(location.search).get('mode')==='window';
-const SYM={inaccuracy:'?!',mistake:'?',blunder:'??'};
+const SYM={inaccuracy:'?!',mistake:'?',blunder:'??',miss:'✗',brilliant:'!!',great:'!'};
 let SETTINGS={};
 
 /* ---------- pieces (own SVG set) ---------- */
@@ -415,13 +420,13 @@ function renderGames(){const el=$('#tab-games');
  <select id="fSt"><option value="">${t('g.all')}</option><option value="done">${t('g.done')}</option><option value="new">${t('g.notDone')}</option></select>
  <span class="st">${t('g.count',{n:list.length})}</span></div>`;
  if(!GAMES.length){el.innerHTML=h+`<div class="empty">${t('g.empty')}</div>`;bindF();return;}
- h+=`<div style="overflow-x:auto"><table><thead><tr><th>${t('g.h.date')}</th><th>${t('g.h.opp')}</th><th>${t('g.h.oppElo')}</th><th>${t('g.h.myElo')}</th><th>${t('g.h.col')}</th><th>${t('g.h.res')}</th><th>${t('g.h.open')}</th><th>${t('g.h.acc')}</th><th>??</th><th>?</th><th>?!</th><th>${t('g.h.src')}</th><th>${t('g.h.state')}</th></tr></thead><tbody>`;
+ h+=`<div style="overflow-x:auto"><table><thead><tr><th>${t('g.h.date')}</th><th>${t('g.h.opp')}</th><th>${t('g.h.oppElo')}</th><th>${t('g.h.myElo')}</th><th>${t('g.h.col')}</th><th>${t('g.h.res')}</th><th>${t('g.h.open')}</th><th>${t('g.h.acc')}</th><th>??</th><th>?</th><th>?!</th><th title="${t('cls.miss')}">✗</th><th title="${t('cls.great')}">!</th><th title="${t('cls.brilliant')}">!!</th><th>${t('g.h.src')}</th><th>${t('g.h.state')}</th></tr></thead><tbody>`;
  for(const g of list){const s=g.summary&&g.summary[g.my_color==='white'?'w':'b'];
   const rt=g.my_result in {win:1,loss:1,draw:1}?t('res.'+g.my_result):esc(g.result);
   const stt=g.status==='done'?'✓':t('state.'+g.status);
   h+=`<tr data-id="${encodeURIComponent(g.id)}"><td>${esc(g.date)}</td><td>${esc(oppName(g))}</td><td>${esc(oppElo(g))}</td><td>${esc(myElo(g))}</td><td>${g.my_color==='white'?t('g.white'):g.my_color==='black'?t('g.black'):'?'}</td>
   <td class="res-${g.my_result}">${rt}</td><td style="max-width:240px;overflow:hidden;text-overflow:ellipsis">${esc(g.opening)}</td>
-  <td>${s?s.accuracy+'%':''}</td><td>${s?`<span class="chip c-blun">${s.blunder}</span>`:''}</td><td>${s?`<span class="chip c-mist">${s.mistake}</span>`:''}</td><td>${s?`<span class="chip c-inacc">${s.inaccuracy}</span>`:''}</td><td class="st">${site(g)}</td><td class="st">${stt}</td></tr>`;}
+  <td>${s?s.accuracy+'%':''}</td><td>${s?`<span class="chip c-blun">${s.blunder}</span>`:''}</td><td>${s?`<span class="chip c-mist">${s.mistake}</span>`:''}</td><td>${s?`<span class="chip c-inacc">${s.inaccuracy}</span>`:''}</td><td>${s&&s.miss!=null?`<span class="chip c-miss${s.miss?'':' zero'}">${s.miss}</span>`:''}</td><td>${s&&s.great!=null?`<span class="chip c-great${s.great?'':' zero'}">${s.great}</span>`:''}</td><td>${s&&s.brilliant!=null?`<span class="chip c-brill${s.brilliant?'':' zero'}">${s.brilliant}</span>`:''}</td><td class="st">${site(g)}</td><td class="st">${stt}</td></tr>`;}
  h+='</tbody></table></div>';el.innerHTML=h;bindF();
  el.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>openGame(decodeURIComponent(tr.dataset.id)));}
 function bindF(){$('#fRes').value=FILTER.res;$('#fCol').value=FILTER.col;$('#fSt').value=FILTER.st;
@@ -447,7 +452,7 @@ function coachText(){const C=COACH;if(!C||C.error)return'';const strip=x=>String
  let o=[head,'','🎓 '+C.summary_title,...C.summary,''];
  if(C.moments.length){o.push(t('coach.moments'));C.moments.forEach(k=>{o.push('',k.title,...k.lines);});o.push('');}
  o.push(C.opening_title,...C.opening,'');if(C.king.length)o.push(C.king_title,...C.king,'');
- o.push(C.lessons_title,...C.lessons.map(x=>'• '+x));return o.map(strip).join('\n');}
+ o.push(C.lessons_title,...C.lessons.map(x=>'• '+x));return o.map(x=>strip(NOTATION!=='en'?heText(x):x)).join('\n');}
 async function copyText(txt,quiet){if(!txt)return;txt=String(txt).replace(/[\u2066-\u2069]/g,'');let ok=false;
  try{await navigator.clipboard.writeText(txt);ok=true;}catch(e){}
  if(!ok){const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
@@ -495,14 +500,14 @@ function renderGame(){const el=$('#tab-game');if(!G){el.innerHTML=`<div class="e
  const head=`<div class="title">${esc(G.white)} (${esc(G.white_elo)||'?'}) – ${esc(G.black)} (${esc(G.black_elo)||'?'}) · ${esc(G.result)}</div><div class="st">${esc(G.date)} · ${esc(G.opening)} ${G.termination?'· '+esc(G.termination):''}</div>`;
  el.innerHTML=`<div class="game"><div><div class="boardwrap"><div class="evalbar" id="evb"><div class="w" id="evw"></div><span id="evt"></span></div><div class="board" id="board"></div></div>
  <div class="navbtns"><span class="ltr"><button id="nFirst">⏮</button><button id="nPrev">◀</button><button id="nNext">▶</button><button id="nLast">⏭</button></span><button id="nFlip">${t('v.flip')}</button><button id="nArr" class="${arrowsOn()?'on':''}">➚ ${t('v.arrows')}</button><button id="nMom">🎓 ${t('c.nextMom')}</button><button id="nMyErr">${t('v.nextErr')}</button><button id="nToAB">${t('v.toBoard')}</button></div><div class="hint" style="margin-top:6px;text-align:center">💡 ${t('v.tryHint')}</div></div>
- <div class="side"><div class="card">${head}${s?`<div style="margin-top:6px">${t('v.myAcc')}: <b>${s.accuracy}%</b> · <span class="chip c-blun">${s.blunder} ??</span> <span class="chip c-mist">${s.mistake} ?</span> <span class="chip c-inacc">${s.inaccuracy} ?!</span></div>`:''}
+ <div class="side"><div class="card">${head}${s?`<div style="margin-top:6px">${t('v.myAcc')}: <b>${s.accuracy}%</b> · <span class="chip c-blun">${s.blunder} ??</span> <span class="chip c-mist">${s.mistake} ?</span> <span class="chip c-inacc">${s.inaccuracy} ?!</span>${s.miss?` <span class="chip" style="background:#d0605e;color:#fff">${s.miss} ✗</span>`:''}${s.brilliant?` <span class="chip" style="background:#1baca6;color:#fff">${s.brilliant} !!</span>`:''}${s.great?` <span class="chip" style="background:#5c8bb0;color:#fff">${s.great} !</span>`:''}</div>`:''}
  ${G.analysis?'':`<div style="margin-top:8px"><button class="primary" id="bAn1">${t('v.analyze')}</button> <span class="hint">${G.status==='queued'?t('v.inQueue'):G.status==='error'?t('v.failed'):''}</span></div>`}</div>
  ${G.analysis?'<div class="card" style="padding:8px"><svg class="graph" id="graph" viewBox="0 0 600 120" preserveAspectRatio="none"></svg></div>':''}
  <div class="card" id="verdict"></div><div class="card"><div class="moves" id="moves"></div></div><div class="card coach" id="coachCard"></div><div class="card" id="gx"></div></div></div>`;
  $('#nFirst').onclick=()=>go(0);$('#nPrev').onclick=()=>VAR?varGo(VAR.i-1):go(PLY-1);$('#nNext').onclick=()=>VAR?varGo(VAR.i+1):go(PLY+1);$('#nLast').onclick=()=>go(moves().length);
  $('#nFlip').onclick=()=>{FLIP=!FLIP;drawBoard();};$('#nMom').onclick=()=>momGo(1);
  $('#nArr').onclick=()=>{LS('garrows',!arrowsOn());$('#nArr').classList.toggle('on',arrowsOn());drawBoard();renderVerdict();};
- $('#nMyErr').onclick=()=>{const m=moves();for(let i=PLY;i<m.length;i++){if(m[i].color===mc&&['mistake','blunder'].includes(m[i].cls)){go(i+1);return;}}toast(t('t.noMoreErr'));};
+ $('#nMyErr').onclick=()=>{const m=moves();for(let i=PLY;i<m.length;i++){if(m[i].color===mc&&['mistake','blunder','miss'].includes(m[i].cls)){go(i+1);return;}}toast(t('t.noMoreErr'));};
  $('#nToAB').onclick=()=>abLoad({start:startFen(),moves:VAR?moves().slice(0,VAR.base).concat(VAR.line.slice(0,VAR.i)):moves(),title:`${G.white} – ${G.black} · ${G.result}`,sub:`${G.date||''} · ${G.opening||''}`,flip:FLIP},VAR?VAR.base+VAR.i:PLY);
  if($('#bAn1'))$('#bAn1').onclick=async()=>{const r=await api('/api/analyze',{ids:[G.id],force:true});if(r.error){toast(errMsg(r),6000);return;}toast(t('t.addedQueue'));G.status='queued';renderGame();};
  renderMoves();drawGraph();go(PLY);renderCoach();}
@@ -514,7 +519,7 @@ function drawGraph(){const g=$('#graph');if(!g)return;const m=moves(),n=m.length
  const ys=[evalAt(0),...m.map(x=>x.eval)].map(cp=>{const w=50+50*(2/(1+Math.exp(-0.00368208*Math.max(-2000,Math.min(2000,cp))))-1);return 120-w*1.2;});
  const xs=ys.map((_,i)=>i*600/Math.max(1,n));let d=`M0,120 `+ys.map((y,i)=>`L${xs[i].toFixed(1)},${y.toFixed(1)}`).join(' ')+` L600,120 Z`;
  let h=`<rect width="600" height="120" fill="#3a3530"/><path d="${d}" fill="#f1ede4"/><line x1="0" y1="60" x2="600" y2="60" stroke="#999" stroke-dasharray="3 3"/>`;
- m.forEach((x,i)=>{if(['mistake','blunder'].includes(x.cls)){const c=x.cls==='blunder'?'#c8322b':'#e07b2a';
+ m.forEach((x,i)=>{if(['mistake','blunder','miss'].includes(x.cls)){const c=x.cls==='blunder'?'#c8322b':x.cls==='miss'?'#d0605e':'#e07b2a';
   h+=x.color===myC()?`<circle cx="${xs[i+1]}" cy="${ys[i+1]}" r="4" fill="${c}"/>`:`<circle cx="${xs[i+1]}" cy="${ys[i+1]}" r="3.5" fill="none" stroke="#9a948a" stroke-width="1.5"/>`;}});
  h+=`<line id="gcur" x1="0" y1="0" x2="0" y2="120" stroke="#8a5a2b" stroke-width="2"/>`;g.innerHTML=h;
  g.onclick=e=>{const r=g.getBoundingClientRect();const p=Math.round((e.clientX-r.left)/r.width*n);go(p);};}
@@ -536,11 +541,11 @@ function renderVerdict(){const v=$('#verdict');const m=moves();
   if($('#csStart'))$('#csStart').onclick=()=>go(L[0].ply);return;}
  const x=m[PLY-1];const num=`${Math.ceil(PLY/2)}${x.color==='w'?'.':'...'}`;const mine=x.color===myC();
  if(!G.analysis){v.innerHTML=`<div class="who ${mine?'me':'opp'}">${mine?t('v.mine'):t('v.opp')}</div><div><b>${num} ${x.san}</b></div><div class="hint">${t('v.notAnalyzed')}</div>`;return;}
- const bad=['inaccuracy','mistake','blunder'].includes(x.cls);
+ const bad=['inaccuracy','mistake','blunder','miss'].includes(x.cls);
  let h=`<div class="who ${mine?'me':'opp'}">${mine?t('v.mine'):t('v.opp')}</div><div class="verdict"><span class="badge b-${x.cls}">${t('cls.'+x.cls)}</span><div><div><b class="ltr">${num} ${x.san}</b> · ${t('v.evalAfter')}: <b>${fmtEval(x.eval)}</b> ${forMe(x.eval)}</div>`;
- if(!['best','book'].includes(x.cls)&&x.best){
+ if(!['best','book','brilliant','great'].includes(x.cls)&&x.best){
   h+=`<div>${mine?t('v.best'):t('v.oppShould')}: <b class="ltr">${num} ${x.best}</b> <button id="bShowBest" class="mini">${t('v.show')}</button></div><div class="pv">${(x.pv||[]).join(' ')}</div>`;
-  if(!mine&&bad){const nx=m[PLY];h+=`<div class="hint" style="margin-top:4px">${t('v.oppErr')} ${nx?(['best','book','ok'].includes(nx.cls)?t('v.used',{m:`<b class="ltr">${nx.san}</b>`}):t('v.check',{m:`<b class="ltr">${nx.san}</b>`})):''}</div>`;}}
+  if(!mine&&bad){const nx=m[PLY];h+=`<div class="hint" style="margin-top:4px">${t('v.oppErr')} ${nx?(['best','book','ok','excellent','brilliant','great'].includes(nx.cls)?t('v.used',{m:`<b class="ltr">${nx.san}</b>`}):t('v.check',{m:`<b class="ltr">${nx.san}</b>`})):''}</div>`;}}
  if(x.tags&&x.tags.length)h+=`<div style="margin-top:4px">${x.tags.map(tg=>`<span class="tag">${t((mine?'tag.':'otag.')+tg)}</span>`).join('')}</div>`;
  const mom=COACH&&COACH.moments?COACH.moments.find(k=>k.ply===PLY):null;
  if(mom){const L=moms(),idx=L.findIndex(k=>k.ply===PLY);
@@ -600,12 +605,36 @@ function scrollInBox(box,el){if(!box||!el)return;const top=el.offsetTop-box.offs
  if(top<box.scrollTop)box.scrollTop=top-6;else if(top+h>box.scrollTop+box.clientHeight)box.scrollTop=top+h-box.clientHeight+6;}
 
 /* ---------- shared board drawing ---------- */
+/* ---------- chess notation: English (Nf3) or Hebrew (פו3) ---------- */
+let NOTATION='en';
+const HE_FILES='אבגדהוזח', HE_PIECE={K:'מ',Q:'מה',R:'צ',B:'ר',N:'פ'}, FIG_PIECE={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘'};
+function FILES(){return NOTATION!=='en'?HE_FILES:'abcdefgh';}
+function heSan(s){if(s==='O-O'||s==='O-O-O')return s.replace(/O/g,'0');
+ const m=s.match(/^([KQRBN])?([a-h]?[1-8]?)(x)?([a-h][1-8])(?:=([QRBN]))?([+#]?)$/);if(!m)return s;
+ const P=NOTATION==='hef'?FIG_PIECE:HE_PIECE,f=t=>t.replace(/[a-h]/g,c=>HE_FILES['abcdefgh'.indexOf(c)]);
+ // captures keep "x"; a piece move without capture gets "-" between the piece and the square (letters only), so they never run together
+ const sep=m[3]?'x':(m[1]&&NOTATION==='he'?'-':'');
+ return (m[1]?P[m[1]]:'')+f(m[2])+sep+f(m[4])+(m[5]?'='+P[m[5]]:'')+m[6];}
+const SAN_RE=/(^|[^A-Za-z0-9])(O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?)(?![A-Za-z0-9])/g;
+function heText(t){if(!/[a-h][1-8]|O-O/.test(t))return t;
+ return t.replace(SAN_RE,(m,pre,san)=>pre+heSan(san)).replace(/\u2066/g,'\u2067');}
+const NOTE_SKIP=new Set(['SCRIPT','STYLE','TEXTAREA','INPUT','CODE']);
+function heNode(root){if(NOTATION==='en'||!root)return;
+ if(root.nodeType===3){const v=heText(root.nodeValue);if(v!==root.nodeValue)root.nodeValue=v;return;}
+ if(root.nodeType!==1||NOTE_SKIP.has(root.tagName)||root.closest&&root.closest('[data-nonote]'))return;
+ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const list=[];let n;while((n=w.nextNode()))list.push(n);
+ list.forEach(x=>{const p=x.parentElement;if(p&&(NOTE_SKIP.has(p.tagName)||p.closest('[data-nonote]')))return;const v=heText(x.nodeValue);if(v!==x.nodeValue)x.nodeValue=v;});}
+const NOTE_OBS=new MutationObserver(ms=>{if(NOTATION==='en')return;ms.forEach(m=>{if(m.type==='characterData')heNode(m.target);else m.addedNodes.forEach(heNode);});});
+function applyNotation(){document.body.classList.toggle('note-he',NOTATION!=='en');
+ if(NOTATION!=='en'){NOTE_OBS.observe(document.body,{childList:true,subtree:true,characterData:true});heNode(document.body);}else NOTE_OBS.disconnect();}
+async function setNotation(n){NOTATION=['he','hef'].includes(n)?n:'en';SETTINGS.notation=NOTATION;try{await api('/api/settings',{notation:NOTATION});}catch(e){}
+ location.reload();}
 function boardHTML(fen,flip,o={}){const B=parseFen(fen);let h='';
  const xy=sq=>{const f='abcdefgh'.indexOf(sq[0]),r=+sq[1]-1;return flip?[7-f,r]:[f,7-r];};
  for(let r=0;r<8;r++)for(let c=0;c<8;c++){const f=flip?7-c:c,rank=flip?r+1:8-r;const sq='abcdefgh'[f]+rank;
   let cls='sq'+((f+rank)%2===1?' d':'');const L=o.last;if(L&&(L.slice(0,2)===sq||L.slice(2,4)===sq))cls+=' last';
   if(o.sel===sq)cls+=' sel';if(o.tgts&&o.tgts.includes(sq))cls+=' tgt';const p=B[sq];
-  h+=`<div class="${cls}" data-sq="${sq}">${p?pieceSVG(p.toLowerCase(),p===p.toUpperCase()):''}${c===0?`<span class="co r">${rank}</span>`:''}${r===7?`<span class="co f">${'abcdefgh'[f]}</span>`:''}</div>`;}
+  h+=`<div class="${cls}" data-sq="${sq}">${p?pieceSVG(p.toLowerCase(),p===p.toUpperCase()):''}${c===0?`<span class="co r">${rank}</span>`:''}${r===7?`<span class="co f">${FILES()[f]}</span>`:''}</div>`;}
  let defs='',ar='';(o.arrows||[]).forEach(([u,col,op],i)=>{const a=xy(u.slice(0,2)),b=xy(u.slice(2,4));
   defs+=`<marker id="m${i}${o.id||''}" markerWidth="4" markerHeight="4" refX="2.2" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 Z" fill="${col}"/></marker>`;
   ar+=`<line x1="${a[0]*12.5+6.25}" y1="${a[1]*12.5+6.25}" x2="${b[0]*12.5+6.25}" y2="${b[1]*12.5+6.25}" stroke="${col}" stroke-width="2.2" stroke-linecap="round" marker-end="url(#m${i}${o.id||''})" opacity="${op||.85}"/>`;});
@@ -901,6 +930,7 @@ async function loadSettings(){const s=await api('/api/settings');SETTINGS=s;appl
  $('#tab-settings').innerHTML=`<div class="form">
  <h3>${t('set.lang')}</h3>
  <label>${t('set.lang')}</label><div class="seg" id="sLang"><button data-l="he">עברית</button><button data-l="en">English</button></div>
+ <label>${t('set.notation')}</label><div><span class="seg" id="sNot" data-nonote><button data-n="en">${t('set.notEn')}</button><button data-n="he">${t('set.notHe')}</button><button data-n="hef">${t('set.notHeF')}</button></span> <span class="hint">${t('set.notHint')}</span></div>
  <h3>${t('set.look')}</h3>
  <label>${t('set.boardTheme')}</label><div class="pick" id="sBoards">${Object.entries(BOARDS).map(([k,[l,d]])=>`<button data-b="${k}" class="${(SETTINGS.board_theme||'wood')===k?'on':''}"><span class="mini-board">${Array.from({length:16},(_,i)=>`<i style="background:${(Math.floor(i/4)+i)%2?d:l}"></i>`).join('')}</span>${t('board.'+k)}</button>`).join('')}</div>
  <label>${t('set.pieceSet')}</label><div class="pick" id="sPieces">${PIECESETS.map(k=>{const old=PIECESET;PIECESET=k;const h=`<button data-p="${k}" class="${old===k?'on':''}"><span class="mini-pcs">${[['k',1],['q',0],['n',0],['b',1]].map(([p,w],i)=>`<span style="background:${i===1||i===2?'var(--sq-d)':'var(--sq-l)'}">${pieceSVG(p,!!w)}</span>`).join('')}</span>${k==='classic'?t('set.classic'):k}</button>`;PIECESET=old;return h;}).join('')}</div>
@@ -927,6 +957,7 @@ async function loadSettings(){const s=await api('/api/settings');SETTINGS=s;appl
  document.querySelectorAll('#sPieces button').forEach(b=>b.onclick=async()=>{await saveLook('piece_set',b.dataset.p);loadSettings();});
  $('#zMinus').onclick=()=>zoomBy(-10);$('#zPlus').onclick=()=>zoomBy(10);$('#zReset').onclick=()=>zoomBy(0);
  document.querySelectorAll('#sLang button').forEach(b=>{b.classList.toggle('on',b.dataset.l===LANG);b.onclick=()=>setLang(b.dataset.l);});
+ document.querySelectorAll('#sNot button').forEach(b=>{b.classList.toggle('on',b.dataset.n===NOTATION);b.onclick=()=>setNotation(b.dataset.n);});
  watchUser($('#sUser'),$('#sUserC'),'chesscom');watchUser($('#sLi'),$('#sLiC'),'lichess');
  if($('#sLiIn'))$('#sLiIn').onclick=()=>lichessLogin(()=>loadSettings());
  if($('#sLiOut'))$('#sLiOut').onclick=async()=>{await api('/api/lichess/logout',{});loadSettings();};
@@ -986,6 +1017,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href^="http"]'
 
 /* ---------- start ---------- */
 (async()=>{SETTINGS=await api('/api/settings');LANG=SETTINGS.lang||((navigator.language||'').startsWith('he')?'he':'en');applyLang();applyLook();
+ NOTATION=['he','hef'].includes(SETTINGS.notation)?SETTINGS.notation:'en';applyNotation();
  show('games');poll();if(SETTINGS.onboarded!=='1')wizard();
  try{const u=await api('/api/update');if(u.available)showUpdate(u);}catch(e){}})();
 

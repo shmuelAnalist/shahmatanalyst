@@ -13,7 +13,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, quote, urlencode
 
 APP_NAME = "ShahmatAnalyst"
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.1.2"
 # JSON file with {"version": "1.0.1", "url": "...download page...", "notes_he": "...", "notes_en": "..."}.
 # Leave empty to disable the update check.
 GITHUB_REPO = "shmuelAnalist/shahmatanalyst"          # e.g. "your-name/shahmatanalyst" - source code, releases and update check
@@ -72,7 +72,7 @@ UA = f"{APP_NAME}/{APP_VERSION} (desktop chess analysis app)"
 DEFAULTS = {"lang": "", "onboarded": "0", "chesscom_user": "", "lichess_user": "", "extra_names": "", "depth": "16",
             "engine_path": "", "lichess_token": "", "explorer_ratings": "1000,1200,1400,1600", "lichess_since": "0",
             "sync_months": "3", "lichess_account": "",
-            "board_theme": "wood", "piece_set": "classic", "ui_zoom": "100"}
+            "board_theme": "wood", "piece_set": "classic", "ui_zoom": "100", "notation": "en"}
 PIECE_VAL = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
 
 # ---------------------------------------------------------------- database
@@ -248,10 +248,22 @@ def recolor_games():
             con.execute("UPDATE games SET my_color=?, my_result=? WHERE id=?", (mc, mr, r["id"]))
 
 # ---------------------------------------------------------------- chess.com sync
-def http_json(url):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read().decode("utf-8"))
+def http_json(url, tries=3):
+    """GET a JSON document. Chess.com is sometimes slow, so a timeout is retried (with a longer wait) before giving up."""
+    last = None
+    for k in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=30 + 30 * k) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code in (403, 404, 410):
+                raise
+            last = e
+        except Exception as e:       # timeout, connection reset ...
+            last = e
+        time.sleep(1.5 * (k + 1))
+    raise last
 
 def check_user(site, user):
     user = (user or "").strip()
@@ -307,13 +319,21 @@ def sync_chesscom(months=3):
     if not user:
         return {"error": "E_NO_USER"}
     arch = http_json(f"https://api.chess.com/pub/player/{user}/games/archives").get("archives", [])
-    added = 0
-    for url in arch[-months:]:
-        data = http_json(url)
+    added, failed = 0, []
+    # newest month first: a slow old month must not stop today's games from arriving
+    for url in reversed(arch[-months:]):
+        try:
+            data = http_json(url)
+        except Exception as e:
+            traceback.print_exc()
+            failed.append(e)
+            continue
         for g in data.get("games", []):
             if g.get("rules", "chess") != "chess" or not g.get("pgn"):
                 continue
             added += store_pgn_text(g["pgn"], "chess.com", {"url": g.get("url"), "end_time": g.get("end_time")})
+    if failed and len(failed) == len(arch[-months:]):
+        raise failed[0]
     return {"added": added, "months": len(arch[-months:])}
 
 # ---------------------------------------------------------------- engine
@@ -590,9 +610,27 @@ def score_cp(pov_score):
         return MATE_CP - abs(m) if m > 0 else -(MATE_CP - abs(m))
     return s.score()
 
-def win_pct(cp):
+def win_pct(cp, elo=None):
+    """Chance to win (0-100) from an evaluation. Like chess.com, it depends on the players' level:
+    at 800 a +3 position is far from a sure win, so losing it is a smaller drop than for a master."""
     cp = max(-2000, min(2000, cp))
-    return 50 + 50 * (2 / (1 + math.exp(-0.00368208 * cp)) - 1)
+    k = 0.00368208
+    if elo:
+        k *= max(0.55, min(1.0, 0.5 + (elo - 600) / 2800))
+    return 50 + 50 * (2 / (1 + math.exp(-k * cp)) - 1)
+
+def _elo(v):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+def game_elos(row):
+    """Rating per side for the winning-chances curve; unknown ratings fall back to the other side or to 1000."""
+    w, b = _elo(row["white_elo"]), _elo(row["black_elo"])
+    w = w or b or 1000
+    b = b or w or 1000
+    return {"w": w, "b": b}
 
 def material(board, color):
     return sum(PIECE_VAL[p.piece_type] for p in board.piece_map().values() if p.color == color)
@@ -634,11 +672,150 @@ def is_discovered(board, move):
                 return True
     return False
 
-def classify(loss):
-    if loss >= 15: return "blunder"
-    if loss >= 10: return "mistake"
-    if loss >= 5: return "inaccuracy"
-    return "ok"
+CLS_VERSION = 7
+
+def classify(loss, wb=50.0, wa=50.0):
+    """loss = drop in winning chances (0-100). Similar to chess.com: a blunder is a drop of 20%+,
+    and a move that keeps a clearly won position (or one that was already lost) is not called a blunder."""
+    if loss >= 20: c = "blunder"
+    elif loss >= 10: c = "mistake"
+    elif loss >= 5: c = "inaccuracy"
+    else: return "ok"
+    order = ["inaccuracy", "mistake", "blunder"]
+    cap = "blunder"
+    if wa >= 85 or wb <= 10:
+        cap = "inaccuracy"          # still clearly winning / was lost anyway
+    elif wa >= 70 or wb <= 20:
+        cap = "mistake"
+    return order[min(order.index(c), order.index(cap))]
+
+def _sacrifice(board, mv):
+    """Does `mv` leave the moved piece where the opponent can take it and come out ahead (2+ points)?"""
+    piece = board.piece_at(mv.from_square)
+    if not piece or piece.piece_type in (chess.PAWN, chess.KING) or mv.promotion:
+        return 0
+    got = 1 if board.is_en_passant(mv) else (PIECE_VAL[board.piece_type_at(mv.to_square)] if board.piece_at(mv.to_square) else 0)
+    b2 = board.copy(stack=False); b2.push(mv)
+    if b2.is_checkmate():
+        return 0
+    takers = [PIECE_VAL[b2.piece_type_at(r.from_square)] or 100 for r in b2.legal_moves if r.to_square == mv.to_square]
+    if not takers:
+        return 0
+    back = min(takers) if b2.is_attacked_by(piece.color, mv.to_square) else 0
+    if back >= 100:
+        back = 0
+    net = PIECE_VAL[piece.piece_type] - back - got
+    return net if net >= 2 else 0
+
+def _still_down(board, mv, reply_pv):
+    """After the opponent's best answers, is the mover still down material (a real sacrifice, not a quick trade)?"""
+    me = board.turn
+    start = material(board, me) - material(board, not me)
+    b = board.copy(stack=False); b.push(mv)
+    last_cap = False
+    for k, san in enumerate((reply_pv or [])[:10]):
+        try:
+            m = b.parse_san(san)
+        except ValueError:
+            break
+        cap = b.is_capture(m)
+        if k >= 6 and not cap and not last_cap:
+            break
+        b.push(m)
+        last_cap = cap
+        if b.is_checkmate():
+            return True
+    if (material(b, me) - material(b, not me)) - start <= -2:
+        return True
+    # the piece was left to be taken, and the opponent's best answer is NOT to take it (taking would be worse for him)
+    if reply_pv:
+        try:
+            r = board.copy(stack=False); r.push(mv)
+            return r.parse_san(reply_pv[0]).to_square != mv.to_square
+        except ValueError:
+            return False
+    return False
+
+def reclassify(out, start_fen=None, elos=None):
+    """Set cls for every move from the stored evaluations (also used to update games analysed by older versions)."""
+    prev_fen = start_fen or chess.STARTING_FEN
+    for i, m in enumerate(out):
+        board = chess.Board(prev_fen)
+        prev_fen = m["fen"]
+        if m.get("cls") == "book":
+            continue
+        sign = 1 if m["color"] == "w" else -1
+        before, after = m["eval_before"], m["eval"]
+        elo = (elos or {}).get(m["color"])
+        wb, wa = win_pct(sign * before, elo), win_pct(sign * after, elo)
+        is_best = bool(m.get("best_uci")) and m["best_uci"] == m["uci"]
+        loss = 0.0 if is_best else max(0.0, wb - wa)
+        cls = "best" if is_best else classify(loss, wb, wa)
+        if cls == "ok" and loss <= 2:
+            cls = "excellent"
+        if not is_best and sign * before >= MATE_CP - 50 and not (sign * after >= MATE_CP - 50) and cls == "ok":
+            cls = "inaccuracy"          # missed a forced mate
+        if cls in ("mistake", "blunder") and i > 0 and out[i - 1]["cls"] in ("mistake", "blunder", "miss") and wa >= 35:
+            cls = "miss"                # the opponent erred and this move let the chance go (like chess.com's "Miss")
+        try:
+            mv = chess.Move.from_uci(m["uci"])
+        except ValueError:
+            mv = None
+        if mv is not None and mv in board.legal_moves and loss <= 2 and wa >= 40 and wb <= 92:
+            # a piece left where it can be taken "for free", and it is still the best move (taking it does not pay)
+            if wa >= 50 and not board.is_check() and _sacrifice(board, mv):
+                cls = "brilliant"
+            elif is_best and m.get("second") is not None and board.legal_moves.count() > 1 and wa >= 40 and \
+                    wb - win_pct(sign * m["second"], elo) >= 12 and \
+                    not (i > 0 and board.is_capture(mv) and out[i - 1]["uci"][2:4] == m["uci"][2:4]) and \
+                    not (board.piece_at(mv.to_square) and PIECE_VAL[board.piece_type_at(mv.to_square)] >= PIECE_VAL[board.piece_type_at(mv.from_square)]):
+                cls = "great"               # the only good move (the second-best is clearly worse), not a plain recapture
+            elif i > 0 and is_best and out[i - 1]["cls"] == "blunder" and wa >= 70 and not board.is_check() and \
+                    board.piece_type_at(mv.from_square) != chess.KING and win_pct(sign * out[i - 1]["eval_before"], elo) <= 60:
+                # punished the opponent's error with a move that is not just taking a loose piece
+                cap = board.piece_at(mv.to_square)
+                simple = cap is not None and not board.is_attacked_by(not board.turn, mv.to_square)
+                if not simple and not (cap is not None and out[i - 1]["uci"][2:4] == m["uci"][2:4]):
+                    cls = "great"
+        m["cls"], m["loss"] = cls, round(loss, 1)
+    return out
+
+def side_stats(out, col):
+    ms = [m for m in out if m["color"] == col]
+    if not ms:
+        return {}
+    acc = [max(0, min(100, 103.1668 * math.exp(-0.04354 * m["loss"]) - 3.1669)) for m in ms]
+    return {
+        "accuracy": round(sum(acc) / len(acc), 1),
+        "blunder": sum(m["cls"] == "blunder" for m in ms),
+        "mistake": sum(m["cls"] == "mistake" for m in ms),
+        "inaccuracy": sum(m["cls"] == "inaccuracy" for m in ms),
+        "miss": sum(m["cls"] == "miss" for m in ms),
+        "best": sum(m["cls"] in ("best", "book", "great", "brilliant") for m in ms),
+        "excellent": sum(m["cls"] == "excellent" for m in ms),
+        "great": sum(m["cls"] == "great" for m in ms),
+        "brilliant": sum(m["cls"] == "brilliant" for m in ms),
+    }
+
+def migrate_classes():
+    """Games analysed by an older version: recompute move classes with the current rules (no engine needed)."""
+    try:
+        with db() as con:
+            rows = con.execute("SELECT id, analysis, summary, white_elo, black_elo FROM games WHERE status='done' AND analysis IS NOT NULL").fetchall()
+        for r in rows:
+            try:
+                summ = json.loads(r["summary"] or "{}")
+                if summ.get("cls_v", 1) >= CLS_VERSION:
+                    continue
+                out = reclassify(json.loads(r["analysis"]), summ.get("start_fen"), game_elos(r))
+                summ.update(w=side_stats(out, "w"), b=side_stats(out, "b"), cls_v=CLS_VERSION)
+                with _db_lock, db() as con:
+                    con.execute("UPDATE games SET analysis=?, summary=? WHERE id=?",
+                                (json.dumps(out, ensure_ascii=False), json.dumps(summ), r["id"]))
+            except Exception:
+                traceback.print_exc()
+    except Exception:
+        traceback.print_exc()
 
 def analyse_game(gid, progress=None):
     with db() as con:
@@ -650,7 +827,7 @@ def analyse_game(gid, progress=None):
     board = game.board()
     moves = list(game.mainline_moves())
     n = len(moves)
-    evals, bests = [], []
+    evals, bests, seconds = [], [], []
     # evaluate every position (before each move) + final
     for i in range(n + 1):
         if board.is_game_over():
@@ -660,11 +837,14 @@ def analyse_game(gid, progress=None):
             else:
                 evals.append(0)
             bests.append(None)
+            seconds.append(None)
         else:
-            info = ENGINE.analyse(board, depth, 1, 6000)
+            info = ENGINE.analyse(board, depth, 2, 6000)   # 2 lines: also tells whether the best move was the only good one
             evals.append(info["cp"])
             pv = info.get("pv", [])
             bests.append(pv)
+            ln = info.get("lines") or []
+            seconds.append(ln[1]["cp"] if len(ln) > 1 else None)
         if i < n:
             board.push(moves[i])
         if progress:
@@ -681,9 +861,10 @@ def analyse_game(gid, progress=None):
         san = board.san(mv)
         before, after = evals[i], evals[i + 1]
         sign = 1 if mover == chess.WHITE else -1
-        wb, wa = win_pct(sign * before), win_pct(sign * after)
+        elo_m = game_elos(row)["w" if mover == chess.WHITE else "b"]
+        wb, wa = win_pct(sign * before, elo_m), win_pct(sign * after, elo_m)
         loss = max(0.0, wb - wa)
-        cls = classify(loss)
+        cls = classify(loss, wb, wa)
         best_pv = bests[i] or []
         best_san, pv_san = "", []
         if best_pv:
@@ -741,23 +922,13 @@ def analyse_game(gid, progress=None):
             "ply": i + 1, "san": san, "uci": mv.uci(), "color": "w" if mover == chess.WHITE else "b",
             "fen": b_after.fen(), "eval": after, "eval_before": before,
             "best": best_san, "best_uci": best_pv[0].uci() if best_pv else "", "pv": pv_san,
-            "loss": round(loss, 1), "cls": cls, "tags": tags,
+            "loss": round(loss, 1), "cls": cls, "tags": tags, "second": seconds[i],
         })
         board.push(mv)
-    # summary for my side (or both if unknown)
-    def side_stats(col):
-        ms = [m for m in out if m["color"] == col]
-        if not ms:
-            return {}
-        acc = [max(0, min(100, 103.1668 * math.exp(-0.04354 * m["loss"]) - 3.1669)) for m in ms]
-        return {
-            "accuracy": round(sum(acc) / len(acc), 1),
-            "blunder": sum(m["cls"] == "blunder" for m in ms),
-            "mistake": sum(m["cls"] == "mistake" for m in ms),
-            "inaccuracy": sum(m["cls"] == "inaccuracy" for m in ms),
-            "best": sum(m["cls"] in ("best", "book") for m in ms),
-        }
-    summary = {"w": side_stats("w"), "b": side_stats("b"), "start_fen": game.board().fen(), "depth": depth}
+    # brilliant / great moves, final classes
+    reclassify(out, game.board().fen(), game_elos(row))
+    summary = {"w": side_stats(out, "w"), "b": side_stats(out, "b"), "start_fen": game.board().fen(), "depth": depth,
+               "cls_v": CLS_VERSION}
     with _db_lock, db() as con:
         con.execute("UPDATE games SET status='done', analysis=?, summary=? WHERE id=?",
                     (json.dumps(out, ensure_ascii=False), json.dumps(summary), gid))
@@ -836,10 +1007,10 @@ def stats():
             summ = json.loads(r["summary"]).get(col, {})
             if summ:
                 acc_sum += summ["accuracy"]; acc_n += 1
-                bl += summ["blunder"]; mi += summ["mistake"]
+                bl += summ["blunder"]; mi += summ["mistake"] + summ.get("miss", 0)
                 res["accuracy_trend"].append({"t": r["end_time"], "v": summ["accuracy"], "id": r["id"]})
             for m in json.loads(r["analysis"]):
-                if m["color"] != col or m["cls"] not in ("mistake", "blunder"):
+                if m["color"] != col or m["cls"] not in ("mistake", "blunder", "miss"):
                     continue
                 for t in m["tags"]:
                     res["tags"][t] = res["tags"].get(t, 0) + 1
@@ -1518,6 +1689,7 @@ def main():
         print(download_engine() or "failed")
         return
     init_db()
+    threading.Thread(target=migrate_classes, daemon=True).start()
     with _db_lock, db() as con:   # games left 'queued' by a previous run go back to 'new'
         con.execute("UPDATE games SET status='new' WHERE status='queued'")
     WORKER = Worker()
