@@ -13,7 +13,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, quote, urlencode
 
 APP_NAME = "ShahmatAnalyst"
-APP_VERSION = "1.1.2"
+APP_VERSION = "1.1.3"
 # JSON file with {"version": "1.0.1", "url": "...download page...", "notes_he": "...", "notes_en": "..."}.
 # Leave empty to disable the update check.
 GITHUB_REPO = "shmuelAnalist/shahmatanalyst"          # e.g. "your-name/shahmatanalyst" - source code, releases and update check
@@ -202,7 +202,12 @@ def store_pgn_text(text, source="import", extra=None):
             continue
         h = game.headers
         gid = (extra or {}).get("url") or h.get("Link") or h.get("Site", "") + "|" + h.get("Date", "") + "|" + h.get("White", "") + "|" + h.get("Black", "") + "|" + str(len(list(game.mainline_moves())))
-        if h.get("Link"):
+        # chess.com: one id per game, whatever the link looks like (Dec 2026 its PGN links changed to a UUID)
+        num = next((mm.group(1) for mm in (re.search(r"chess\.com/game/(?:live/|daily/)?(\d+)", x or "")
+                                            for x in ((extra or {}).get("url"), h.get("Link"))) if mm), None)
+        if num:
+            gid = "https://www.chess.com/game/" + num
+        elif h.get("Link"):
             gid = re.sub(r"\?.*$", "", h["Link"]).replace("/live/", "/")
         elif re.match(r"https://lichess\.org/\w{8}", h.get("Site", "")):
             gid = h["Site"][:28]
@@ -224,13 +229,48 @@ def store_pgn_text(text, source="import", extra=None):
                 end_time = int(time.mktime(time.strptime(date.replace("-", "."), "%Y.%m.%d")))
             except Exception:
                 end_time = 0
+        mk = _moves_key(game)
         with _db_lock, db() as con:
+            # the same game under another id (a changed link format, or imported twice): skip it
+            if any(_moves_key(r["pgn"]) == mk for r in con.execute(
+                    "SELECT pgn FROM games WHERE white=? AND black=? AND date=? AND id<>?", (w, b, date, gid))):
+                continue
             cur = con.execute("""INSERT OR IGNORE INTO games(id,source,pgn,date,end_time,white,black,white_elo,black_elo,result,
                 my_color,my_result,opening,time_control,termination,status,added) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (gid, source, clean, date, end_time, w, b, h.get("WhiteElo", ""), h.get("BlackElo", ""), res, mc, mr,
                  (classify_opening(game) or opening_name(h)), h.get("TimeControl", ""), h.get("Termination", ""), "new", int(time.time())))
             added += cur.rowcount
     return added
+
+def _moves_key(g):
+    """The moves of a game as one string - two copies of the same game have the same key."""
+    try:
+        if isinstance(g, str):
+            g = chess.pgn.read_game(io.StringIO(g))
+        return " ".join(m.uci() for m in g.mainline_moves()) if g else ""
+    except Exception:
+        return ""
+
+def dedupe_games():
+    """Remove games stored twice under different ids. Keep the analysed copy (or the older one)."""
+    try:
+        with _db_lock, db() as con:
+            rows = con.execute("SELECT id, white, black, date, pgn, status, added FROM games").fetchall()
+            seen, drop = set(), []
+            for r in sorted(rows, key=lambda r: (0 if r["status"] == "done" else 1, r["added"] or 0)):
+                k = (r["white"], r["black"], r["date"], _moves_key(r["pgn"]))
+                if not k[3]:
+                    continue
+                if k in seen:
+                    drop.append(r["id"])
+                else:
+                    seen.add(k)
+            for gid in drop:
+                con.execute("DELETE FROM games WHERE id=?", (gid,))
+        if drop:
+            print(f"Removed {len(drop)} duplicate games")
+    except Exception:
+        traceback.print_exc()
 
 def recolor_games():
     """After the user changes their usernames: work out again which side they played in every game."""
@@ -707,6 +747,34 @@ def _sacrifice(board, mv):
     net = PIECE_VAL[piece.piece_type] - back - got
     return net if net >= 2 else 0
 
+def _left_hanging(board, mv):
+    """Another piece of mine (not the one that moved) stays where the opponent can take it - and if he does,
+    I take back at least as much (like 19.Nd5 leaving the queen: 19...Rxc6 20.Nxe7+). Returns its value or 0."""
+    me = board.turn
+    got = PIECE_VAL[board.piece_type_at(mv.to_square)] if board.piece_at(mv.to_square) else 0
+    b2 = board.copy(stack=False); b2.push(mv)
+    if b2.is_checkmate() or b2.is_check():
+        return 0
+    for sq, p in b2.piece_map().items():
+        if p.color != me or sq == mv.to_square or p.piece_type in (chess.PAWN, chess.KING):
+            continue
+        val = PIECE_VAL[p.piece_type]
+        if val < 3 or got >= val - 1:
+            continue
+        caps = [r for r in b2.legal_moves if r.to_square == sq]
+        if not caps:
+            continue
+        r = min(caps, key=lambda x: PIECE_VAL[b2.piece_type_at(x.from_square)] or 100)
+        taker = PIECE_VAL[b2.piece_type_at(r.from_square)] or 100
+        if b2.is_attacked_by(me, sq) and taker >= val - 1:
+            continue                     # a fair trade, not a piece left hanging
+        b3 = b2.copy(stack=False); b3.push(r)
+        back = max((PIECE_VAL[b3.piece_type_at(x.to_square)] for x in b3.legal_moves
+                    if b3.piece_at(x.to_square) and not b3.is_en_passant(x)), default=0)
+        if back >= val:
+            return val
+    return 0
+
 def _still_down(board, mv, reply_pv):
     """After the opponent's best answers, is the mover still down material (a real sacrifice, not a quick trade)?"""
     me = board.turn
@@ -765,6 +833,8 @@ def reclassify(out, start_fen=None, elos=None):
             # a piece left where it can be taken "for free", and it is still the best move (taking it does not pay)
             if wa >= 50 and not board.is_check() and _sacrifice(board, mv):
                 cls = "brilliant"
+            elif wa >= 50 and not board.is_check() and _left_hanging(board, mv):
+                cls = "great"               # left a piece hanging but wins as much back at once - chess.com calls this Great, not Brilliant
             elif is_best and m.get("second") is not None and board.legal_moves.count() > 1 and wa >= 40 and \
                     wb - win_pct(sign * m["second"], elo) >= 12 and \
                     not (i > 0 and board.is_capture(mv) and out[i - 1]["uci"][2:4] == m["uci"][2:4]) and \
@@ -1737,7 +1807,7 @@ def main():
         print(download_engine() or "failed")
         return
     init_db()
-    threading.Thread(target=migrate_classes, daemon=True).start()
+    threading.Thread(target=lambda: (dedupe_games(), migrate_classes()), daemon=True).start()
     with _db_lock, db() as con:   # games left 'queued' by a previous run go back to 'new'
         con.execute("UPDATE games SET status='new' WHERE status='queued'")
     WORKER = Worker()
