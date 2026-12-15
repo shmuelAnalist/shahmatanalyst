@@ -1,0 +1,13 @@
+{
+  "name": "ShahmatAnalyst",
+  "short_name": "ShahmatAnalyst",
+  "description": "המאמן האישי שלך לשחמט",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4efe7",
+  "theme_color": "#8b5a2b",
+  "icons": [{"src": "icon.png", "sizes": "256x256", "type": "image/png", "purpose": "any"}]
+}
