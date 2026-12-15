@@ -39,8 +39,8 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 .badges{display:flex;gap:4px}
 .b{min-width:22px;height:22px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;padding:0 6px}
 .acc{font-weight:800;font-size:14px}
-#board{width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);border-radius:8px;overflow:hidden;direction:ltr;position:relative}
-#board div{position:relative}
+#board{width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border-radius:8px;overflow:hidden;direction:ltr;position:relative}
+#board div{position:relative;min-height:0;min-width:0}
 #board img{width:100%;height:100%;display:block;pointer-events:none}
 #board .l{background:var(--light)}#board .d{background:var(--dark)}
 #board .hl.l{background:#f6eb72}#board .hl.d{background:#dcc34b}
@@ -50,7 +50,8 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 .nav button{flex:1;font-size:18px;padding:8px 0}
 .now{margin-top:8px;font-size:15px;min-height:46px}
 .moves{display:flex;flex-wrap:wrap;gap:2px 4px;direction:ltr;font-size:14px;max-height:150px;overflow:auto}
-.moves span{padding:1px 4px;border-radius:5px;cursor:pointer}
+.moves span{padding:1px 4px;border-radius:5px;cursor:pointer;unicode-bidi:isolate}
+.moves.he{direction:rtl}
 .moves span.cur{background:var(--acc);color:#fff}
 .moves .n{color:var(--mute);cursor:default}
 .coach h3{margin:0 0 6px;font-size:17px}
@@ -245,7 +246,7 @@ async function showGame(id){G=await DB.get(id);PLY=0;const v=$('#view');
  let mv='';G.analysis.forEach(m=>{if(m.color==='w')mv+=`<span class="n">${(m.ply+1)>>1}.</span>`;mv+=`<span data-p="${m.ply}" style="${['blunder','mistake','miss','great','brilliant'].includes(m.cls)?'color:'+CLS[m.cls][1]+';font-weight:800':''}">${esc(heSan(m.san))}${['blunder','mistake','inaccuracy','great','brilliant','miss'].includes(m.cls)?CLS[m.cls][0]:''}</span>`;});
  v.innerHTML=head+`<div class="card"><div class="row center" style="justify-content:space-around"><div><div class="big">${s.accuracy}%</div><div class="hint">הדיוק שלך</div></div><div><div class="big">${o.accuracy}%</div><div class="hint">היריב</div></div>
   <div class="badges">${badge(s.blunder,'blunder')}${badge(s.mistake,'mistake')}${badge(s.inaccuracy,'inaccuracy')}${badge(s.miss,'miss')}${badge(s.great,'great')}${badge(s.brilliant,'brilliant')}</div></div></div>
- <div class="card"><div id="board"></div><div class="nav"><button id="nF">⏮</button><button id="nP">◀</button><button id="nN">▶</button><button id="nL">⏭</button></div><div class="now" id="now"></div><div class="moves">${mv}</div></div>
+ <div class="card"><div id="board"></div><div class="nav"><button id="nF">⏮</button><button id="nP">◀</button><button id="nN">▶</button><button id="nL">⏭</button></div><div class="now" id="now"></div><div class="moves${NOTATION==='en'?'':' he'}">${mv}</div></div>
  <div class="card coach"><h3>🎓 ${esc(R.summary_title||'סיכום המאמן')}</h3>${(R.summary||[]).map(x=>`<p>${esc(heText(x))}</p>`).join('')}
   ${R.moments&&R.moments.length?`<h4>הרגעים החשובים (לחיצה מראה על הלוח)</h4>`+R.moments.map(k=>`<div class="mom ${k.kind}" data-p="${k.ply}"><b>${esc(heText(k.title))}</b>${k.lines.map(coachLine).join('')}</div>`).join(''):''}
   ${R.opening&&R.opening.length?`<h4>${esc(R.opening_title)}</h4>`+R.opening.map(x=>`<p>${esc(heText(x))}</p>`).join(''):''}
