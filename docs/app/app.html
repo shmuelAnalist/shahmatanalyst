@@ -81,7 +81,7 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 <script>
 /* ShahmatAnalyst for the phone. Everything runs on the phone: Stockfish (WebAssembly) finds the evaluations,
    core.py + coach.py (the same Python as the desktop program, run by Pyodide) turn them into move classes and the coach's text. */
-const APP_V='0.7';
+const APP_V='0.8';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m,ms=3500){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',ms);}
@@ -99,14 +99,15 @@ const DB={db:null,
 /* ---------- notation: English or Hebrew (same as the desktop program) ---------- */
 let NOTATION=S.get('notation','he');
 const HE_FILES='אבגדהוזח',HE_PIECE={K:'מ',Q:'מה',R:'צ',B:'ר',N:'פ'},FIG_PIECE={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘'};
-function heSan(s){if(NOTATION==='en')return s;if(s==='O-O'||s==='O-O-O')return s.replace(/O/g,'0');
+function heSan(s){if(NOTATION==='en')return s;
+ if(NOTATION==='enf')return s.replace(/^[KQRBN]/,p=>FIG_PIECE[p]).replace(/=([QRBN])/,(x,p)=>'='+FIG_PIECE[p]);if(s==='O-O'||s==='O-O-O')return s.replace(/O/g,'0');
  const m=s.match(/^([KQRBN])?([a-h]?[1-8]?)(x)?([a-h][1-8])(?:=([QRBN]))?([+#]?)$/);if(!m)return s;
  const P=NOTATION==='hef'?FIG_PIECE:HE_PIECE,f=t=>t.replace(/[a-h]/g,c=>HE_FILES['abcdefgh'.indexOf(c)]);
  const sep=m[3]?'x':(m[1]&&NOTATION==='he'?'-':'');
  return (m[1]?P[m[1]]:'')+f(m[2])+sep+f(m[4])+(m[5]?'='+P[m[5]]:'')+m[6];}
 const SAN_RE=/(^|[^A-Za-z0-9])(O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?)(?![A-Za-z0-9])/g;
 function heText(t){t=String(t??'');if(NOTATION==='en'||!/[a-h][1-8]|O-O/.test(t))return t;
- return t.replace(SAN_RE,(m,pre,san)=>pre+heSan(san)).replace(/⁦/g,'⁧');}
+ t=t.replace(SAN_RE,(m,pre,san)=>pre+heSan(san));return NOTATION==='enf'?t:t.replace(/⁦/g,'⁧');}
 
 /* ---------- move classes ---------- */
 const CLS={brilliant:['!!','var(--c-br)'],great:['!','var(--c-gr)'],best:['★','var(--c-best)'],excellent:['👍','var(--c-ex)'],ok:['✓','var(--c-ok)'],
@@ -208,7 +209,7 @@ function showSettings(){const v=$('#view');
  v.innerHTML=`<div class="card"><h3 style="margin:0">הגדרות</h3>
  <label>שם משתמש ב-chess.com</label><input id="iCc" value="${esc(S.get('cc',''))}" autocapitalize="off" autocomplete="off" placeholder="למשל: shmuel_1989">
  <label>שם משתמש ב-Lichess (לא חובה)</label><input id="iLi" value="${esc(S.get('li',''))}" autocapitalize="off" autocomplete="off">
- <label>כתיב המהלכים</label><select id="iNot"><option value="he">עברית באותיות (פ-ו3)</option><option value="hef">עברית עם ציורי כלים (♘ו3)</option><option value="en">אנגלית (Nf3)</option></select>
+ <label>כתיב המהלכים</label><select id="iNot"><option value="he">עברית באותיות (פ-ו3)</option><option value="hef">עברית עם ציורי כלים (♘ו3)</option><option value="en">אנגלית (Nf3)</option><option value="enf">אנגלית עם ציורי כלים (♘f3)</option></select>
  <label>עומק ניתוח</label><select id="iDep"><option value="10">10 - מהיר</option><option value="12">12 - רגיל</option><option value="14">14 - מדויק ואיטי יותר</option></select>
  <div class="hint" style="margin-top:6px">הניתוח רץ בתוך הטלפון. משחק שלם לוקח בערך דקה עד שלוש.</div>
  <div class="row" style="margin-top:14px"><button class="primary grow" id="bSave">שמור והבא משחקים</button></div>
@@ -265,7 +266,7 @@ async function showGame(id){G=await DB.get(id);PLY=0;const v=$('#view');
  let mv='';G.analysis.forEach(m=>{if(m.color==='w')mv+=`<span class="n">${(m.ply+1)>>1}.</span>`;mv+=`<span data-p="${m.ply}" style="${['blunder','mistake','miss','great','brilliant'].includes(m.cls)?'color:'+CLS[m.cls][1]+';font-weight:800':''}">${esc(heSan(m.san))}${['blunder','mistake','inaccuracy','great','brilliant','miss'].includes(m.cls)?CLS[m.cls][0]:''}</span>`;});
  v.innerHTML=head+`<div class="card"><div class="row center" style="justify-content:space-around"><div><div class="big">${s.accuracy}%</div><div class="hint">הדיוק שלך</div></div><div><div class="big">${o.accuracy}%</div><div class="hint">היריב</div></div>
   <div class="badges">${badge(s.blunder,'blunder')}${badge(s.mistake,'mistake')}${badge(s.inaccuracy,'inaccuracy')}${badge(s.miss,'miss')}${badge(s.great,'great')}${badge(s.brilliant,'brilliant')}</div></div></div>
- <div class="card"><div id="board"></div><div class="nav"><button id="nF">⏮</button><button id="nP">◀</button><button id="nN">▶</button><button id="nL">⏭</button></div><div class="now" id="now"></div><div class="moves${NOTATION==='en'?'':' he'}">${mv}</div></div>
+ <div class="card"><div id="board"></div><div class="nav"><button id="nF">⏮</button><button id="nP">◀</button><button id="nN">▶</button><button id="nL">⏭</button></div><div class="now" id="now"></div><div class="moves${NOTATION==='he'||NOTATION==='hef'?' he':''}">${mv}</div></div>
  <div class="card coach"><h3>🎓 ${esc(R.summary_title||'סיכום המאמן')}</h3>${(R.summary||[]).map(x=>`<p>${esc(heText(x))}</p>`).join('')}
   ${R.moments&&R.moments.length?`<h4>הרגעים החשובים (לחיצה מראה על הלוח)</h4>`+R.moments.map(k=>`<div class="mom ${k.kind}" data-p="${k.ply}"><b>${esc(heText(k.title))}</b>${k.lines.map(coachLine).join('')}</div>`).join(''):''}
   ${R.opening&&R.opening.length?`<h4>${esc(R.opening_title)}</h4>`+R.opening.map(x=>`<p>${esc(heText(x))}</p>`).join(''):''}
