@@ -76,11 +76,11 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 </header>
 <main id="view"></main>
 <div id="toast"></div>
-<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.28.3/full/pyodide.js"></script>
 <script>
 /* ShahmatAnalyst for the phone. Everything runs on the phone: Stockfish (WebAssembly) finds the evaluations,
    core.py + coach.py (the same Python as the desktop program, run by Pyodide) turn them into move classes and the coach's text. */
-const APP_V='0.1';
+const APP_V='0.2';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m,ms=3500){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',ms);}
@@ -116,7 +116,7 @@ const badge=(n,c)=>`<span class="b" style="background:${CLS[c][1]};opacity:${n?1
 /* ---------- Python (Pyodide): core.py + coach.py ---------- */
 let PY=null,PYP=null;
 function py(){if(PYP)return PYP;PYP=(async()=>{
- const p=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/'});
+ const p=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.28.3/full/'});
  await p.loadPackage('micropip');await p.pyimport('micropip').install('chess');
  for(const f of ['core.py','coach.py','openings.tsv']){const r=await fetch(f+'?v='+APP_V);if(!r.ok)throw new Error('missing '+f);p.FS.writeFile(f,await r.text());}
  p.runPython('import sys; sys.path.insert(0, "."); import core');
