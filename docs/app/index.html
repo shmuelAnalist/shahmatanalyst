@@ -46,7 +46,7 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 #board .hl.l{background:#f6eb72}#board .hl.d{background:#dcc34b}
 #board .sym{position:absolute;top:2%;right:2%;width:34%;height:34%;border-radius:50%;color:#fff;font-weight:900;font-size:min(3.2vw,18px);display:flex;align-items:center;justify-content:center;z-index:2;box-shadow:0 1px 3px #0005}
 .coord{position:absolute;font-size:10px;font-weight:700;opacity:.75}
-.nav{display:flex;gap:6px;margin-top:8px}
+.nav{display:flex;gap:6px;margin-top:8px;direction:ltr}   /* like a media player: back on the left, forward on the right */
 .nav button{flex:1;font-size:18px;padding:8px 0}
 .now{margin-top:8px;font-size:15px;min-height:46px}
 .moves{display:flex;flex-wrap:wrap;gap:2px 4px;direction:ltr;font-size:14px;max-height:150px;overflow:auto}
@@ -81,7 +81,7 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 <script>
 /* ShahmatAnalyst for the phone. Everything runs on the phone: Stockfish (WebAssembly) finds the evaluations,
    core.py + coach.py (the same Python as the desktop program, run by Pyodide) turn them into move classes and the coach's text. */
-const APP_V='0.2';
+const APP_V='0.4';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m,ms=3500){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',ms);}
@@ -123,23 +123,30 @@ function py(){if(PYP)return PYP;PYP=(async()=>{
  p.runPython('import sys; sys.path.insert(0, "."); import core');
  PY=p.pyimport('core');return PY;})();PYP.catch(()=>{PYP=null;});return PYP;}
 
-/* ---------- Stockfish (WebAssembly, runs in a worker) ---------- */
-const ENG={w:null,ready:null,cb:null,
+/* ---------- Stockfish (WebAssembly). A phone has several cores but this build uses one,
+   so a few engines run side by side, each on its own part of the game ---------- */
+class Eng{
  start(){if(this.ready)return this.ready;
-  this.w=new Worker('engine/stockfish-19-lite-single.js');
+  this.w=new Worker('engine/stockfish-19-lite-single.js');this.mpv=1;
   this.ready=new Promise((ok,no)=>{const tm=setTimeout(()=>no(new Error('engine')),30000);
    this.w.onmessage=e=>{const l=String(e.data);if(this.cb)this.cb(l);if(l==='readyok'&&!this.ok){this.ok=1;clearTimeout(tm);ok();}};
    this.w.onerror=err=>{clearTimeout(tm);no(err);};
-   this.w.postMessage('uci');this.w.postMessage('setoption name MultiPV value 2');this.w.postMessage('isready');});
-  this.ready.catch(()=>{this.ready=null;});return this.ready;},
+   this.w.postMessage('uci');this.w.postMessage('setoption name Hash value 32');this.w.postMessage('isready');});
+  this.ready.catch(()=>{this.ready=null;});return this.ready;}
  /* eval from White's view; mates are +-(10000-n), like the desktop program */
- analyse(fen,depth,ms){return new Promise(ok=>{const stm=fen.split(' ')[1]==='w'?1:-1;const lines={};
+ analyse(fen,depth,ms,mpv){return new Promise(ok=>{const stm=fen.split(' ')[1]==='w'?1:-1;const lines={};
+  if(this.mpv!==mpv){this.w.postMessage('setoption name MultiPV value '+mpv);this.mpv=mpv;}
   this.cb=l=>{if(l.startsWith('info ')&&l.includes(' pv ')){const t=l.split(' ');const k=t.includes('multipv')?+t[t.indexOf('multipv')+1]:1;
     const si=t.indexOf('score');if(si<0)return;let cp;if(t[si+1]==='cp')cp=+t[si+2];else{const mm=+t[si+2];cp=mm>0?10000-mm:-(10000+mm);}
     if(t[si+3]==='lowerbound'||t[si+3]==='upperbound')return;
     lines[k]={cp:cp*stm,pv:t.slice(t.indexOf('pv')+1)};}
    else if(l.startsWith('bestmove')){this.cb=null;const a=lines[1]||{cp:0,pv:[l.split(' ')[1]]};ok({cp:a.cp,pv:a.pv,second:lines[2]?lines[2].cp:null});}};
-  this.w.postMessage('position fen '+fen);this.w.postMessage('go depth '+depth+' movetime '+ms);});}};
+  this.w.postMessage('position fen '+fen);this.w.postMessage('go depth '+depth+' movetime '+ms);});}}
+const POOL=[];
+async function engines(){const want=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1));
+ while(POOL.length<want)POOL.push(new Eng());
+ const ok=[];for(const e of POOL){try{await e.start();ok.push(e);}catch(err){break;}}   /* if the phone cannot start more, use what started */
+ if(!ok.length)throw new Error('המנוע לא נטען');return ok;}
 
 /* ---------- fetching games ---------- */
 async function syncChesscom(user){
@@ -173,15 +180,21 @@ let BUSY=false;
 async function analyse(g,onP){
  if(BUSY){toast('ניתוח אחר כבר רץ');return;}BUSY=true;
  try{onP(0,'טוען את המאמן (בפעם הראשונה זה לוקח קצת זמן)...');const core=await py();
-  onP(0,'מפעיל את המנוע...');await ENG.start();
+  onP(0,'מפעיל את המנוע...');const E=await engines();
   const P=JSON.parse(core.prepare(g.pgn));const n=P.fens.length,depth=+S.get('depth',12);
   const ev=new Array(n).fill(null),bs=new Array(n).fill(null),sc=new Array(n).fill(null);
-  /* from the end back to the start: the engine reuses what it saw, and a decided position needs a lighter look */
-  for(let i=n-1,k=0;i>=0;i--,k++){
-   if(P.over[i]!==null){ev[i]=P.over[i];}
-   else{let d=depth;if(i<n-1&&ev[i+1]!==null&&Math.abs(ev[i+1])>=1000)d=Math.max(8,depth-4);
-    const r=await ENG.analyse(P.fens[i],d,2500);ev[i]=r.cp;bs[i]=r.pv;sc[i]=r.second;}
-   onP(Math.round(100*(k+1)/n),`מנתח מהלכים... ${k+1}/${n}`);}
+  const myTurn=g.my_color==='white'?'w':'b';let done=0;
+  /* each engine takes one part of the game and goes through it from its end back to its start:
+     it reuses what it saw, and a position after which the game is already decided gets a lighter look */
+  const part=Math.ceil(n/E.length);
+  await Promise.all(E.map(async(e,k)=>{const lo=k*part,hi=Math.min(n,lo+part)-1;
+   for(let i=hi;i>=lo;i--){
+    if(P.over[i]!==null){ev[i]=P.over[i];}
+    else{let d=depth;if(i<n-1&&ev[i+1]!==null&&Math.abs(ev[i+1])>=1000)d=Math.max(8,depth-4);
+     /* the second-best line is only needed for my own moves (to find "Great !" moves) */
+     const mpv=P.fens[i].split(' ')[1]===myTurn?2:1;
+     const r=await e.analyse(P.fens[i],d,1500,mpv);ev[i]=r.cp;bs[i]=r.pv;sc[i]=r.second;}
+    done++;onP(Math.round(100*done/n),`מנתח מהלכים... ${done}/${n}`);}}));
   onP(100,'המאמן כותב את הסיכום...');
   const res=JSON.parse(core.run_build(g.pgn,JSON.stringify(ev),JSON.stringify(bs),JSON.stringify(sc),g.my_color,g.my_result,depth,'he'));
   g.analysis=res.analysis;g.summary=res.summary;g.report=res.report;g.opening=g.opening||P.opening;await DB.put(g);}
