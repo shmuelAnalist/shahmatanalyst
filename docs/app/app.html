@@ -81,7 +81,7 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 <script>
 /* ShahmatAnalyst for the phone. Everything runs on the phone: Stockfish (WebAssembly) finds the evaluations,
    core.py + coach.py (the same Python as the desktop program, run by Pyodide) turn them into move classes and the coach's text. */
-const APP_V='0.6';
+const APP_V='0.7';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m,ms=3500){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',ms);}
@@ -212,6 +212,7 @@ function showSettings(){const v=$('#view');
  <label>עומק ניתוח</label><select id="iDep"><option value="10">10 - מהיר</option><option value="12">12 - רגיל</option><option value="14">14 - מדויק ואיטי יותר</option></select>
  <div class="hint" style="margin-top:6px">הניתוח רץ בתוך הטלפון. משחק שלם לוקח בערך דקה עד שלוש.</div>
  <div class="row" style="margin-top:14px"><button class="primary grow" id="bSave">שמור והבא משחקים</button></div>
+ <div class="row" style="margin-top:14px"><a class="grow" href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener" style="display:block;text-align:center;padding:10px;border:2px solid var(--acc);border-radius:10px;color:var(--acc);font-weight:700;text-decoration:none">💬 שליחת משוב / דיווח על באג</a></div>
  <p class="hint" style="margin-top:14px">כדי שזה ייראה כמו אפליקציה: בתפריט של הדפדפן לוחצים "הוסף למסך הבית".</p>
  <p class="hint">ShahmatAnalyst · תוכנה חופשית בקוד פתוח (GPLv3) · משתמשת ב-Stockfish (GPLv3) · גרסת טלפון ${APP_V}</p>
  <button id="bClr">מחק את כל המשחקים מהטלפון</button></div>`;
@@ -227,7 +228,8 @@ async function showList(){const v=$('#view');
   const d=new Date(g.end*1000);return `<div class="game" data-id="${esc(g.id)}"><div class="who"><div class="opp">${esc(g.opp)} <span class="hint">(${esc(g.oppElo)})</span></div>
   <div class="meta">${d.getDate()}.${d.getMonth()+1} · ${g.my_color==='white'?'לבן':'שחור'} · ${esc(g.opening||'')}</div></div>
   ${s?`<span class="acc">${s.accuracy}%</span><span class="badges">${badge(s.blunder,'blunder')}${badge(s.mistake,'mistake')}${badge(s.great+s.brilliant,s.brilliant?'brilliant':'great')}</span>`:'<span class="hint">לא נותח</span>'}
-  <span class="res ${g.my_result}">${{win:'ניצחון',loss:'הפסד',draw:'תיקו'}[g.my_result]||''}</span></div>`;}).join(''):'<p class="center hint">אין משחקים עדיין. לחץ על "הבא משחקים חדשים".</p>'}</div>`;
+  <span class="res ${g.my_result}">${{win:'ניצחון',loss:'הפסד',draw:'תיקו'}[g.my_result]||''}</span></div>`;}).join(''):'<p class="center hint">אין משחקים עדיין. לחץ על "הבא משחקים חדשים".</p>'}</div>
+ <p class="center hint" style="margin:14px 0 4px">יש רעיון או מצאת באג? <a href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener">💬 שלחו משוב</a></p>`;
  $('#bSync').onclick=sync;v.querySelectorAll('.game').forEach(e=>e.onclick=()=>{sub();showGame(e.dataset.id);});
  window.scrollTo(0,0);py();}   /* start loading Python in the background */
 
