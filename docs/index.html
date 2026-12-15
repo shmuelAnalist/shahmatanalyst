@@ -97,6 +97,15 @@ details p{margin:8px 0 2px;color:var(--muted);font-size:15.5px}
 .fb p{margin:0;color:var(--muted);max-width:560px}
 .btn-ghost{background:transparent;color:var(--accent);border:2px solid var(--accent);box-shadow:none;font-size:18px;padding:12px 24px}
 .btn-ghost:hover{background:var(--accent-soft);color:var(--accent)}
+.phone{display:grid;grid-template-columns:1fr;gap:20px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 24px}
+.phone .qr{text-align:center}
+.phone .qr img{width:190px;height:190px;border-radius:12px;border:1px solid var(--line);background:#fffdf8}
+.phone .qr small{display:block;color:var(--muted);font-size:14px;margin-top:6px}
+.phone ol{margin:10px 0 0;padding-inline-start:22px;color:var(--muted);font-size:15.5px}
+.btn-phone{background:var(--surface);color:var(--accent);border:2px solid var(--accent);box-shadow:none;font-size:18px;padding:11px 22px}
+.btn-phone:hover{background:var(--accent-soft);color:var(--accent)}
+@media (min-width:860px){.phone{grid-template-columns:1fr auto}}
+@media (pointer:coarse){.phone .qr{display:none}}
 footer{border-top:1px solid var(--line);margin-top:34px;padding:22px 0 40px;color:var(--muted);font-size:14px;text-align:center}
 footer a{color:var(--muted)}
 
@@ -120,7 +129,7 @@ footer a{color:var(--muted)}
 <header class="top">
   <img src="icon.png" alt="">
   <b>ShahmatAnalyst</b>
-  <nav><a href="#features">מה יש בה</a><a href="#install">התקנה</a><a href="#faq">שאלות</a><a href="#feedback">משוב</a></nav>
+  <nav><a href="#phone">📱 בטלפון</a><a href="#features">מה יש בה</a><a href="#install">התקנה</a><a href="#faq">שאלות</a><a href="#feedback">משוב</a></nav>
 </header>
 
 <div class="hero">
@@ -133,7 +142,8 @@ footer a{color:var(--muted)}
         הורדה חינם
       </a>
       <small>למחשב עם Windows 10 / 11 · בערך 13MB · <a href="#install">איך מתקינים?</a></small>
-      <small class="mob">📱 גולשים מהטלפון? התוכנה למחשב בלבד – שלחו לעצמכם את הקישור לדף הזה ופתחו אותו במחשב.</small>
+      <a class="btn btn-phone" href="app/">📱 פתיחה בטלפון – בלי התקנה</a>
+      <small class="mob">📱 גולשים מהטלפון? לחצו על "פתיחה בטלפון" – המאמן עובד ישר בדפדפן, בלי מחשב.</small>
       <div class="pills"><span class="pill">חינם לגמרי</span><span class="pill">בלי פרסומות</span><span class="pill">עברית ואנגלית</span><span class="pill">קוד פתוח</span></div>
     </div>
   </div>
@@ -150,6 +160,21 @@ footer a{color:var(--muted)}
     <figcaption><b>שחק עם המאמן:</b> לפני מהלך גרוע הוא עוצר אותך ונותן לך לחשוב שוב.</figcaption>
   </figure>
 </div>
+
+<section id="phone">
+  <div class="phone">
+    <div>
+      <h2>📱 ShahmatAnalyst בטלפון</h2>
+      <p style="margin:0;color:var(--muted)">אין מחשב? המאמן עובד גם בטלפון, ישר בדפדפן – בלי להתקין כלום. מכניסים שם משתמש ב־Chess.com או ב־Lichess, והמשחקים מנותחים בתוך הטלפון עם אותם הסברים בעברית.</p>
+      <ol>
+        <li>סורקים את הקוד עם המצלמה של הטלפון, או לוחצים <a href="app/">כאן</a> מהטלפון.</li>
+        <li>מכניסים שם משתמש ולוחצים על משחק – "נתח עם המאמן".</li>
+        <li>כדי שיהיה אייקון כמו אפליקציה: בתפריט הדפדפן ← "הוסף למסך הבית".</li>
+      </ol>
+    </div>
+    <div class="qr"><img src="qr-app.png" alt="קוד QR לפתיחת ShahmatAnalyst בטלפון" width="190" height="190"><small>סרקו עם המצלמה של הטלפון</small></div>
+  </div>
+</section>
 
 <section id="features">
   <h2>מה יש בתוכנה</h2>
@@ -179,7 +204,7 @@ footer a{color:var(--muted)}
   <details><summary>זה בטוח?</summary><p>הקוד המלא פתוח לכל אחד ב־<a href="https://github.com/shmuelAnalist/shahmatanalyst">GitHub</a>. התוכנה רק מורידה את המשחקים הציבוריים שלך מ־Chess.com ומ־Lichess ומנתחת אותם במחשב שלך. אם האנטי־וירוס מתלונן, זו התראת שווא נפוצה בתוכנות חינמיות לא חתומות.</p></details>
   <details><summary>צריך חשבון או סיסמה?</summary><p>לא. מספיק שם המשתמש שלך ב־Chess.com או ב־Lichess. התחברות ל־Lichess היא אופציונלית, רק בשביל ספריית הפתיחות.</p></details>
   <details><summary>איפה נשמרים הנתונים שלי?</summary><p>רק במחשב שלך. שום דבר לא נשלח לשרת שלנו – אין לנו שרת.</p></details>
-  <details><summary>יש גרסה למק או לטלפון?</summary><p>כרגע רק ל־Windows 10 ו־11.</p></details>
+  <details><summary>יש גרסה למק או לטלפון?</summary><p>לטלפון – כן: <a href="app/">גרסת הטלפון</a> עובדת ישר בדפדפן, באנדרואיד ובאייפון, בלי התקנה. התוכנה המלאה (עם שחק עם המאמן, לוח ניתוח ועוד) היא כרגע רק ל־Windows 10 ו־11.</p></details>
   <details><summary>איך מקבלים עדכונים?</summary><p>כשיוצאת גרסה חדשה, התוכנה מודיעה על זה בהגדרות עם כפתור להורדה.</p></details>
 </section>
 
