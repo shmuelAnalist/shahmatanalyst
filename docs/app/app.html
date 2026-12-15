@@ -91,7 +91,7 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 <script>
 /* ShahmatAnalyst for the phone. Everything runs on the phone: Stockfish (WebAssembly) finds the evaluations,
    core.py + coach.py (the same Python as the desktop program, run by Pyodide) turn them into move classes and the coach's text. */
-const APP_V='0.11';
+const APP_V='0.12';
 const $=s=>document.querySelector(s);
 /* anonymous usage count (GoatCounter: no cookies, nothing personal) */
 function track(ev){try{if(window.goatcounter&&goatcounter.count)goatcounter.count({path:ev,title:ev,event:true});}catch(e){}}
@@ -266,7 +266,7 @@ function drawBoard(){const flip=G.my_color==='black';const m=!inVar()&&PLY>0&&G.
  for(let r=0;r<8;r++)for(let c=0;c<8;c++){const rank=flip?r+1:8-r,file='abcdefgh'[flip?7-c:c],sq=file+rank,p=B[sq];
   const sym=m&&sq===hl[1]&&CLS[m.cls]&&m.cls!=='ok'?`<span class="sym" style="background:${CLS[m.cls][1]}">${CLS[m.cls][0]}</span>`:'';
   const he=NOTATION==='he'||NOTATION==='hef',crd=(c===0?`<span class="coord rk">${rank}</span>`:'')+(r===7?`<span class="coord fl">${he?'אבגדהוזח'['abcdefgh'.indexOf(file)]:file}</span>`:'');
-  h+=`<div data-sq="${sq}" class=""${(r+c)%2?'d':'l'}${hl.includes(sq)?' hl':''}${sq===SEL?' sel':''}${dests.includes(sq)?(p?' dot cap':' dot'):''}">${p?`<img src="pieces/${p===p.toUpperCase()?'w':'b'}${p.toUpperCase()}.svg" alt="">`:''}${sym}${crd}</div>`;}
+  h+=`<div data-sq="${sq}" class="${(r+c)%2?'d':'l'}${hl.includes(sq)?' hl':''}${sq===SEL?' sel':''}${dests.includes(sq)?(p?' dot cap':' dot'):''}">${p?`<img src="pieces/${p===p.toUpperCase()?'w':'b'}${p.toUpperCase()}.svg" alt="">`:''}${sym}${crd}</div>`;}
  /* green arrow = the best move in the position on the board */
  let best='';if(inVar()){if(LIVE.fen===fen&&LIVE.pv)best=LIVE.pv[0];}else if(PLY<G.analysis.length)best=G.analysis[PLY].best_uci;
  h+=arrowSVG(best,flip,'rgba(46,140,60,.78)');
