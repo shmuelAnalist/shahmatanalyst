@@ -4,7 +4,7 @@
   "description": "המאמן האישי שלך לשחמט",
   "lang": "he",
   "dir": "rtl",
-  "start_url": "./",
+  "start_url": "app.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4efe7",

@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ShahmatAnalyst</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#8b5a2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#f4efe7;--card:#fffdf8;--line:#e4d9c6;--ink:#2b2118;--mute:#7a6a58;--acc:#8b5a2b;--light:#f0d9b5;--dark:#b58863;
+ --c-best:#5b9a3c;--c-ex:#7fb35a;--c-ok:#9aa58c;--c-in:#d6a91e;--c-mi:#e07b28;--c-bl:#cf3b2c;--c-miss:#cf5a5a;--c-gr:#4f7fa8;--c-br:#1aa89a;--c-book:#a88a64}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header img{width:34px;height:34px;border-radius:8px}
+header .name{font-weight:800;font-size:18px}
+header .sub{font-size:12px;color:var(--mute)}
+header button{margin-inline-start:auto}
+main{padding:12px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;color:var(--ink)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button:disabled{opacity:.5}
+input,select{font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;background:#fff}
+label{display:block;font-weight:700;margin:10px 0 4px}
+.hint{font-size:13px;color:var(--mute)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.game{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.game:last-child{border-bottom:0}
+.game .who{flex:1;min-width:0}
+.game .opp{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.game .meta{font-size:12px;color:var(--mute)}
+.res{font-weight:800;font-size:13px;padding:2px 8px;border-radius:8px}
+.res.win{color:#2e7d32;background:#e5f3e5}.res.loss{color:#c62828;background:#fbe6e4}.res.draw{color:#6d5d4b;background:#efe7da}
+.badges{display:flex;gap:4px}
+.b{min-width:22px;height:22px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;padding:0 6px}
+.acc{font-weight:800;font-size:14px}
+#board{width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border-radius:8px;overflow:hidden;direction:ltr;position:relative}
+#board div{position:relative;min-height:0;min-width:0}
+#board img{width:100%;height:100%;display:block;pointer-events:none}
+#board .l{background:var(--light)}#board .d{background:var(--dark)}
+#board .hl.l{background:#f6eb72}#board .hl.d{background:#dcc34b}
+#board .sym{position:absolute;top:2%;right:2%;width:34%;height:34%;border-radius:50%;color:#fff;font-weight:900;font-size:min(3.2vw,18px);display:flex;align-items:center;justify-content:center;z-index:2;box-shadow:0 1px 3px #0005}
+.coord{position:absolute;font-size:10px;font-weight:700;opacity:.75}
+.nav{display:flex;gap:6px;margin-top:8px;direction:ltr}   /* like a media player: back on the left, forward on the right */
+.nav button{flex:1;font-size:18px;padding:8px 0}
+.now{margin-top:8px;font-size:15px;min-height:46px}
+.moves{display:flex;flex-wrap:wrap;gap:2px 4px;direction:ltr;font-size:14px;max-height:150px;overflow:auto}
+.moves span{padding:1px 4px;border-radius:5px;cursor:pointer;unicode-bidi:isolate}
+.moves.he{direction:rtl}
+.moves span.cur{background:var(--acc);color:#fff}
+.moves .n{color:var(--mute);cursor:default}
+.coach h3{margin:0 0 6px;font-size:17px}
+.coach h4{margin:14px 0 6px;font-size:15px}
+.coach p{margin:6px 0}
+.mom{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;cursor:pointer}
+.mom.error{border-inline-start:4px solid var(--c-bl)}.mom.missed{border-inline-start:4px solid var(--c-mi)}.mom.good{border-inline-start:4px solid var(--c-best)}
+.mom.active{background:#fff4dd}
+.lesson{background:#fff6e0;border-radius:8px;padding:6px 8px}
+.prog{height:10px;background:#eadfcc;border-radius:5px;overflow:hidden;margin:8px 0}
+.prog div{height:100%;background:var(--acc);width:0}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#2b2118;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;display:none;z-index:9;max-width:90vw}
+.center{text-align:center}
+.big{font-size:22px;font-weight:800}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{flex:1}.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+ <img src="icon.png" alt="">
+ <div><div class="name">ShahmatAnalyst</div><div class="sub">המאמן האישי שלך לשחמט</div></div>
+ <button id="bSet" aria-label="הגדרות">⚙️</button>
+</header>
+<main id="view"></main>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.28.3/full/pyodide.js"></script>
+<script>
+/* ShahmatAnalyst for the phone. Everything runs on the phone: Stockfish (WebAssembly) finds the evaluations,
+   core.py + coach.py (the same Python as the desktop program, run by Pyodide) turn them into move classes and the coach's text. */
+const APP_V='0.6';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m,ms=3500){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',ms);}
+const S={get(k,d){try{const v=localStorage.getItem('sa.'+k);return v===null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('sa.'+k,JSON.stringify(v));}catch(e){}}};
+
+/* ---------- storage: games in IndexedDB ---------- */
+const DB={db:null,
+ open(){return this.db?Promise.resolve(this.db):new Promise((ok,no)=>{const r=indexedDB.open('shahmat',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('games',{keyPath:'id'});r.onsuccess=()=>ok(this.db=r.result);r.onerror=()=>no(r.error);});},
+ async all(){const d=await this.open();return new Promise(ok=>{const q=d.transaction('games').objectStore('games').getAll();q.onsuccess=()=>ok(q.result||[]);});},
+ async get(id){const d=await this.open();return new Promise(ok=>{const q=d.transaction('games').objectStore('games').get(id);q.onsuccess=()=>ok(q.result);});},
+ async put(g){const d=await this.open();return new Promise(ok=>{const tx=d.transaction('games','readwrite');tx.objectStore('games').put(g);tx.oncomplete=()=>ok();});},
+ async clear(){const d=await this.open();return new Promise(ok=>{const tx=d.transaction('games','readwrite');tx.objectStore('games').clear();tx.oncomplete=()=>ok();});}};
+
+/* ---------- notation: English or Hebrew (same as the desktop program) ---------- */
+let NOTATION=S.get('notation','he');
+const HE_FILES='אבגדהוזח',HE_PIECE={K:'מ',Q:'מה',R:'צ',B:'ר',N:'פ'},FIG_PIECE={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘'};
+function heSan(s){if(NOTATION==='en')return s;if(s==='O-O'||s==='O-O-O')return s.replace(/O/g,'0');
+ const m=s.match(/^([KQRBN])?([a-h]?[1-8]?)(x)?([a-h][1-8])(?:=([QRBN]))?([+#]?)$/);if(!m)return s;
+ const P=NOTATION==='hef'?FIG_PIECE:HE_PIECE,f=t=>t.replace(/[a-h]/g,c=>HE_FILES['abcdefgh'.indexOf(c)]);
+ const sep=m[3]?'x':(m[1]&&NOTATION==='he'?'-':'');
+ return (m[1]?P[m[1]]:'')+f(m[2])+sep+f(m[4])+(m[5]?'='+P[m[5]]:'')+m[6];}
+const SAN_RE=/(^|[^A-Za-z0-9])(O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?)(?![A-Za-z0-9])/g;
+function heText(t){t=String(t??'');if(NOTATION==='en'||!/[a-h][1-8]|O-O/.test(t))return t;
+ return t.replace(SAN_RE,(m,pre,san)=>pre+heSan(san)).replace(/⁦/g,'⁧');}
+
+/* ---------- move classes ---------- */
+const CLS={brilliant:['!!','var(--c-br)'],great:['!','var(--c-gr)'],best:['★','var(--c-best)'],excellent:['👍','var(--c-ex)'],ok:['✓','var(--c-ok)'],
+ book:['📖','var(--c-book)'],inaccuracy:['?!','var(--c-in)'],mistake:['?','var(--c-mi)'],blunder:['??','var(--c-bl)'],miss:['✗','var(--c-miss)']};
+const CLS_HE={brilliant:'מבריק !!',great:'נהדר !',best:'המהלך הכי טוב',excellent:'מצוין',ok:'טוב',book:'מהלך פתיחה',inaccuracy:'אי-דיוק ?!',mistake:'טעות ?',blunder:'בלנדר ??',miss:'פספוס ✗'};
+const badge=(n,c)=>`<span class="b" style="background:${CLS[c][1]};opacity:${n?1:.35}">${n}</span>`;
+
+/* ---------- Python (Pyodide): core.py + coach.py ---------- */
+let PY=null,PYP=null;
+function py(){if(PYP)return PYP;PYP=(async()=>{
+ const p=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.28.3/full/'});
+ await p.loadPackage('micropip');await p.pyimport('micropip').install('chess');
+ for(const f of ['core.py','coach.py','openings.tsv']){const r=await fetch(f+'?v='+APP_V);if(!r.ok)throw new Error('missing '+f);p.FS.writeFile(f,await r.text());}
+ p.runPython('import sys; sys.path.insert(0, "."); import core');
+ PY=p.pyimport('core');return PY;})();PYP.catch(()=>{PYP=null;});return PYP;}
+
+/* ---------- Stockfish (WebAssembly). A phone has several cores but this build uses one,
+   so a few engines run side by side, each on its own part of the game ---------- */
+class Eng{
+ start(){if(this.ready)return this.ready;
+  this.w=new Worker('engine/stockfish-19-lite-single.js');this.mpv=1;
+  this.ready=new Promise((ok,no)=>{const tm=setTimeout(()=>no(new Error('engine')),30000);
+   this.w.onmessage=e=>{const l=String(e.data);if(this.cb)this.cb(l);if(l==='readyok'&&!this.ok){this.ok=1;clearTimeout(tm);ok();}};
+   this.w.onerror=err=>{clearTimeout(tm);no(err);};
+   this.w.postMessage('uci');this.w.postMessage('setoption name Hash value 32');this.w.postMessage('isready');});
+  this.ready.catch(()=>{this.ready=null;});return this.ready;}
+ /* eval from White's view; mates are +-(10000-n), like the desktop program */
+ analyse(fen,depth,ms,mpv){return new Promise(ok=>{const stm=fen.split(' ')[1]==='w'?1:-1;const lines={};
+  if(this.mpv!==mpv){this.w.postMessage('setoption name MultiPV value '+mpv);this.mpv=mpv;}
+  this.cb=l=>{if(l.startsWith('info ')&&l.includes(' pv ')){const t=l.split(' ');const k=t.includes('multipv')?+t[t.indexOf('multipv')+1]:1;
+    const si=t.indexOf('score');if(si<0)return;let cp;if(t[si+1]==='cp')cp=+t[si+2];else{const mm=+t[si+2];cp=mm>0?10000-mm:-(10000+mm);}
+    if(t[si+3]==='lowerbound'||t[si+3]==='upperbound')return;
+    lines[k]={cp:cp*stm,pv:t.slice(t.indexOf('pv')+1)};}
+   else if(l.startsWith('bestmove')){this.cb=null;const a=lines[1]||{cp:0,pv:[l.split(' ')[1]]};ok({cp:a.cp,pv:a.pv,second:lines[2]?lines[2].cp:null});}};
+  this.w.postMessage('position fen '+fen);this.w.postMessage('go depth '+depth+' movetime '+ms);});}}
+const POOL=[];
+async function engines(){const want=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1));
+ while(POOL.length<want)POOL.push(new Eng());
+ const ok=[];for(const e of POOL){try{await e.start();ok.push(e);}catch(err){break;}}   /* if the phone cannot start more, use what started */
+ if(!ok.length)throw new Error('המנוע לא נטען');return ok;}
+
+/* ---------- fetching games ---------- */
+async function syncChesscom(user){
+ const r=await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(user.toLowerCase())}/games/archives`);
+ if(r.status===404)throw new Error('המשתמש לא נמצא ב-chess.com');if(!r.ok)throw new Error('chess.com לא עונה, נסה שוב');
+ const arch=(await r.json()).archives||[];let added=0;const have=new Set((await DB.all()).map(g=>g.id));
+ for(const url of arch.slice(-2).reverse()){const m=await (await fetch(url)).json();
+  for(const g of (m.games||[])){if(g.rules!=='chess'||!g.pgn)continue;const num=(String(g.url).match(/(\d+)$/)||[])[1];const id='cc'+(num||g.uuid);
+   if(have.has(id))continue;const me=g.white.username.toLowerCase()===user.toLowerCase()?'white':'black';const mine=g[me],opp=g[me==='white'?'black':'white'];
+   const res=mine.result==='win'?'win':['agreed','repetition','stalemate','insufficient','50move','timevsinsufficient'].includes(mine.result)?'draw':'loss';
+   await DB.put({id,src:'chess.com',url:g.url,pgn:g.pgn,end:g.end_time||0,tc:g.time_class,my_color:me,my_result:res,opp:opp.username,oppElo:opp.rating,myElo:mine.rating,
+    opening:((g.eco||'').split('/openings/')[1]||'').replace(/-/g,' ').replace(/\s\d.*$/,'')});added++;}}
+ return added;}
+async function syncLichess(user){
+ const r=await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=40&opening=true&pgnInJson=true`,{headers:{Accept:'application/x-ndjson'}});
+ if(r.status===404)throw new Error('המשתמש לא נמצא ב-Lichess');if(!r.ok)throw new Error('Lichess לא עונה, נסה שוב');
+ const have=new Set((await DB.all()).map(g=>g.id));let added=0;
+ for(const line of (await r.text()).split('\n')){if(!line.trim())continue;const g=JSON.parse(line);if(g.variant!=='standard')continue;const id='li'+g.id;if(have.has(id))continue;
+  const w=(g.players.white.user||{}).name||'',me=w.toLowerCase()===user.toLowerCase()?'white':'black',op=me==='white'?'black':'white';
+  const res=g.winner?(g.winner===me?'win':'loss'):'draw';
+  await DB.put({id,src:'lichess',url:'https://lichess.org/'+g.id,pgn:g.pgn,end:Math.round((g.lastMoveAt||g.createdAt)/1000),tc:g.speed,my_color:me,my_result:res,
+   opp:(g.players[op].user||{}).name||'AI',oppElo:g.players[op].rating||'',myElo:g.players[me].rating||'',opening:(g.opening||{}).name||''});added++;}
+ return added;}
+async function sync(){const cc=S.get('cc',''),li=S.get('li','');if(!cc&&!li){showSettings();return;}
+ toast('מביא משחקים...',20000);let n=0;
+ try{if(cc)n+=await syncChesscom(cc);if(li)n+=await syncLichess(li);toast(n?`נוספו ${n} משחקים`:'אין משחקים חדשים');}catch(e){toast(e.message||'שגיאה בהבאת המשחקים',6000);}
+ home();}
+
+/* ---------- analysis ---------- */
+let BUSY=false;
+async function analyse(g,onP){
+ if(BUSY){toast('ניתוח אחר כבר רץ');return;}BUSY=true;
+ try{onP(0,'טוען את המאמן (בפעם הראשונה זה לוקח קצת זמן)...');const core=await py();
+  onP(0,'מפעיל את המנוע...');const E=await engines();
+  const P=JSON.parse(core.prepare(g.pgn));const n=P.fens.length,depth=+S.get('depth',12);
+  const ev=new Array(n).fill(null),bs=new Array(n).fill(null),sc=new Array(n).fill(null);
+  const myTurn=g.my_color==='white'?'w':'b';let done=0;
+  /* each engine takes one part of the game and goes through it from its end back to its start:
+     it reuses what it saw, and a position after which the game is already decided gets a lighter look */
+  const part=Math.ceil(n/E.length);
+  await Promise.all(E.map(async(e,k)=>{const lo=k*part,hi=Math.min(n,lo+part)-1;
+   for(let i=hi;i>=lo;i--){
+    if(P.over[i]!==null){ev[i]=P.over[i];}
+    else{let d=depth;if(i<n-1&&ev[i+1]!==null&&Math.abs(ev[i+1])>=1000)d=Math.max(8,depth-4);
+     /* the second-best line is only needed for my own moves (to find "Great !" moves) */
+     const mpv=P.fens[i].split(' ')[1]===myTurn?2:1;
+     const r=await e.analyse(P.fens[i],d,1500,mpv);ev[i]=r.cp;bs[i]=r.pv;sc[i]=r.second;}
+    done++;onP(Math.round(100*done/n),`מנתח מהלכים... ${done}/${n}`);}}));
+  onP(100,'המאמן כותב את הסיכום...');
+  const res=JSON.parse(core.run_build(g.pgn,JSON.stringify(ev),JSON.stringify(bs),JSON.stringify(sc),g.my_color,g.my_result,depth,'he'));
+  g.analysis=res.analysis;g.summary=res.summary;g.report=res.report;g.opening=g.opening||P.opening;await DB.put(g);}
+ finally{BUSY=false;}}
+
+/* ---------- screens + back button ---------- */
+function sub(){if(history.state&&history.state.sub)history.replaceState({sub:1},'');else history.pushState({sub:1},'');}
+function home(){if(history.state&&history.state.sub)history.back();else showList();}
+window.addEventListener('popstate',()=>showList());
+function showSettings(){const v=$('#view');
+ v.innerHTML=`<div class="card"><h3 style="margin:0">הגדרות</h3>
+ <label>שם משתמש ב-chess.com</label><input id="iCc" value="${esc(S.get('cc',''))}" autocapitalize="off" autocomplete="off" placeholder="למשל: shmuel_1989">
+ <label>שם משתמש ב-Lichess (לא חובה)</label><input id="iLi" value="${esc(S.get('li',''))}" autocapitalize="off" autocomplete="off">
+ <label>כתיב המהלכים</label><select id="iNot"><option value="he">עברית באותיות (פ-ו3)</option><option value="hef">עברית עם ציורי כלים (♘ו3)</option><option value="en">אנגלית (Nf3)</option></select>
+ <label>עומק ניתוח</label><select id="iDep"><option value="10">10 - מהיר</option><option value="12">12 - רגיל</option><option value="14">14 - מדויק ואיטי יותר</option></select>
+ <div class="hint" style="margin-top:6px">הניתוח רץ בתוך הטלפון. משחק שלם לוקח בערך דקה עד שלוש.</div>
+ <div class="row" style="margin-top:14px"><button class="primary grow" id="bSave">שמור והבא משחקים</button></div>
+ <p class="hint" style="margin-top:14px">כדי שזה ייראה כמו אפליקציה: בתפריט של הדפדפן לוחצים "הוסף למסך הבית".</p>
+ <p class="hint">ShahmatAnalyst · תוכנה חופשית בקוד פתוח (GPLv3) · משתמשת ב-Stockfish (GPLv3) · גרסת טלפון ${APP_V}</p>
+ <button id="bClr">מחק את כל המשחקים מהטלפון</button></div>`;
+ $('#iNot').value=NOTATION;$('#iDep').value=String(S.get('depth',12));
+ $('#bSave').onclick=()=>{S.set('cc',$('#iCc').value.trim());S.set('li',$('#iLi').value.trim());S.set('notation',NOTATION=$('#iNot').value);S.set('depth',+$('#iDep').value);sync();};
+ $('#bClr').onclick=async()=>{if(confirm('למחוק את כל המשחקים והניתוחים מהטלפון?')){await DB.clear();toast('נמחק');home();}};}
+
+async function showList(){const v=$('#view');
+ const games=(await DB.all()).sort((a,b)=>b.end-a.end);
+ if(!games.length&&!S.get('cc','')&&!S.get('li','')){showSettings();return;}
+ v.innerHTML=`<div class="row" style="margin-bottom:10px"><button class="primary grow" id="bSync">🔄 הבא משחקים חדשים</button></div>
+ <div class="card">${games.length?games.map(g=>{const s=g.summary&&g.summary[g.my_color==='white'?'w':'b'];
+  const d=new Date(g.end*1000);return `<div class="game" data-id="${esc(g.id)}"><div class="who"><div class="opp">${esc(g.opp)} <span class="hint">(${esc(g.oppElo)})</span></div>
+  <div class="meta">${d.getDate()}.${d.getMonth()+1} · ${g.my_color==='white'?'לבן':'שחור'} · ${esc(g.opening||'')}</div></div>
+  ${s?`<span class="acc">${s.accuracy}%</span><span class="badges">${badge(s.blunder,'blunder')}${badge(s.mistake,'mistake')}${badge(s.great+s.brilliant,s.brilliant?'brilliant':'great')}</span>`:'<span class="hint">לא נותח</span>'}
+  <span class="res ${g.my_result}">${{win:'ניצחון',loss:'הפסד',draw:'תיקו'}[g.my_result]||''}</span></div>`;}).join(''):'<p class="center hint">אין משחקים עדיין. לחץ על "הבא משחקים חדשים".</p>'}</div>`;
+ $('#bSync').onclick=sync;v.querySelectorAll('.game').forEach(e=>e.onclick=()=>{sub();showGame(e.dataset.id);});
+ window.scrollTo(0,0);py();}   /* start loading Python in the background */
+
+/* ---------- one game ---------- */
+let G=null,PLY=0;
+function parseFen(f){const B={};f.split(' ')[0].split('/').forEach((r,ri)=>{let c=0;for(const ch of r){if(/\d/.test(ch))c+=+ch;else{B['abcdefgh'[c]+(8-ri)]=ch;c++;}}});return B;}
+function drawBoard(){const flip=G.my_color==='black';const m=PLY>0&&G.analysis?G.analysis[PLY-1]:null;
+ const fen=PLY===0?(G.summary&&G.summary.start_fen||'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'):G.analysis[PLY-1].fen;
+ const B=parseFen(fen),hl=m?[m.uci.slice(0,2),m.uci.slice(2,4)]:[];let h='';
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){const rank=flip?r+1:8-r,file='abcdefgh'[flip?7-c:c],sq=file+rank,p=B[sq];
+  const sym=m&&sq===hl[1]&&CLS[m.cls]&&m.cls!=='ok'?`<span class="sym" style="background:${CLS[m.cls][1]}">${CLS[m.cls][0]}</span>`:'';
+  h+=`<div class="${(r+c)%2?'d':'l'}${hl.includes(sq)?' hl':''}">${p?`<img src="pieces/${p===p.toUpperCase()?'w':'b'}${p.toUpperCase()}.svg" alt="">`:''}${sym}</div>`;}
+ $('#board').innerHTML=h;
+ const nw=$('#now');if(!m){nw.innerHTML='<span class="hint">עמדת הפתיחה. לחץ ◀ ▶ כדי לעבור על המהלכים.</span>';}
+ else{const n=(m.ply+1)>>1,lab=n+(m.color==='w'?'.':'...')+heSan(m.san);
+  nw.innerHTML=`<b>${esc(lab)}</b> · <span style="color:${CLS[m.cls]?CLS[m.cls][1]:'inherit'};font-weight:700">${CLS_HE[m.cls]||''}</span>`+
+  (m.best&&m.best!==m.san&&!['best','book','brilliant','great'].includes(m.cls)?`<div class="hint">המהלך הכי טוב היה: ${esc(heSan(m.best))}</div>`:'');}
+ document.querySelectorAll('.moves span[data-p]').forEach(s=>s.classList.toggle('cur',+s.dataset.p===PLY));
+ document.querySelectorAll('.mom').forEach(d=>d.classList.toggle('active',+d.dataset.p===PLY));
+ const cur=document.querySelector('.moves .cur'),box=document.querySelector('.moves');
+ if(cur&&box){const t=cur.offsetTop-box.offsetTop;if(t<box.scrollTop)box.scrollTop=t;else if(t+cur.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=t+cur.offsetHeight-box.clientHeight;}}
+function go(p){if(!G.analysis)return;PLY=Math.max(0,Math.min(G.analysis.length,p));drawBoard();}
+function coachLine(l){const e=esc(heText(l));return l.startsWith('💡')?`<p class="lesson">${e}</p>`:`<p>${e}</p>`;}
+async function showGame(id){G=await DB.get(id);PLY=0;const v=$('#view');
+ const head=`<div class="row" style="margin-bottom:8px"><button id="bBack">→ חזרה</button><div class="grow"><b>${esc(G.opp)}</b> <span class="hint">(${esc(G.oppElo)})</span><div class="hint">${esc(G.opening||'')}</div></div><span class="res ${G.my_result}">${{win:'ניצחון',loss:'הפסד',draw:'תיקו'}[G.my_result]||''}</span></div>`;
+ if(!G.analysis){v.innerHTML=head+`<div class="card center"><p>המשחק עוד לא נותח.</p><button class="primary" id="bAn">🎓 נתח עם המאמן</button>
+  <div id="pw" hidden><div class="prog"><div id="pb"></div></div><div class="hint" id="pt"></div></div></div>`;
+  $('#bBack').onclick=home;
+  $('#bAn').onclick=async()=>{$('#bAn').disabled=true;$('#pw').hidden=false;
+   try{await analyse(G,(p,t)=>{const b=$('#pb'),x=$('#pt');if(b)b.style.width=p+'%';if(x)x.textContent=t;});showGame(G.id);}
+   catch(e){console.error(e);toast('הניתוח נכשל: '+(e.message||e),8000);$('#bAn').disabled=false;}};return;}
+ const s=G.summary[G.my_color==='white'?'w':'b'],o=G.summary[G.my_color==='white'?'b':'w'],R=G.report||{};
+ let mv='';G.analysis.forEach(m=>{if(m.color==='w')mv+=`<span class="n">${(m.ply+1)>>1}.</span>`;mv+=`<span data-p="${m.ply}" style="${['blunder','mistake','miss','great','brilliant'].includes(m.cls)?'color:'+CLS[m.cls][1]+';font-weight:800':''}">${esc(heSan(m.san))}${['blunder','mistake','inaccuracy','great','brilliant','miss'].includes(m.cls)?CLS[m.cls][0]:''}</span>`;});
+ v.innerHTML=head+`<div class="card"><div class="row center" style="justify-content:space-around"><div><div class="big">${s.accuracy}%</div><div class="hint">הדיוק שלך</div></div><div><div class="big">${o.accuracy}%</div><div class="hint">היריב</div></div>
+  <div class="badges">${badge(s.blunder,'blunder')}${badge(s.mistake,'mistake')}${badge(s.inaccuracy,'inaccuracy')}${badge(s.miss,'miss')}${badge(s.great,'great')}${badge(s.brilliant,'brilliant')}</div></div></div>
+ <div class="card"><div id="board"></div><div class="nav"><button id="nF">⏮</button><button id="nP">◀</button><button id="nN">▶</button><button id="nL">⏭</button></div><div class="now" id="now"></div><div class="moves${NOTATION==='en'?'':' he'}">${mv}</div></div>
+ <div class="card coach"><h3>🎓 ${esc(R.summary_title||'סיכום המאמן')}</h3>${(R.summary||[]).map(x=>`<p>${esc(heText(x))}</p>`).join('')}
+  ${R.moments&&R.moments.length?`<h4>הרגעים החשובים (לחיצה מראה על הלוח)</h4>`+R.moments.map(k=>`<div class="mom ${k.kind}" data-p="${k.ply}"><b>${esc(heText(k.title))}</b>${k.lines.map(coachLine).join('')}</div>`).join(''):''}
+  ${R.opening&&R.opening.length?`<h4>${esc(R.opening_title)}</h4>`+R.opening.map(x=>`<p>${esc(heText(x))}</p>`).join(''):''}
+  ${R.king&&R.king.length?`<h4>${esc(R.king_title)}</h4>`+R.king.map(x=>`<p>${esc(heText(x))}</p>`).join(''):''}
+  ${R.lessons&&R.lessons.length?`<h4>${esc(R.lessons_title)}</h4><ul>${R.lessons.map(x=>`<li>${esc(heText(x))}</li>`).join('')}</ul>`:''}
+  <div class="row" style="margin-top:10px"><button id="bRe">נתח מחדש</button><a class="hint" href="${esc(G.url)}" target="_blank" rel="noopener">פתח באתר</a></div></div>`;
+ $('#bBack').onclick=home;$('#nF').onclick=()=>go(0);$('#nP').onclick=()=>go(PLY-1);$('#nN').onclick=()=>go(PLY+1);$('#nL').onclick=()=>go(G.analysis.length);
+ v.querySelectorAll('.moves span[data-p]').forEach(s=>s.onclick=()=>go(+s.dataset.p));
+ v.querySelectorAll('.mom').forEach(d=>d.onclick=()=>{go(+d.dataset.p);$('#board').scrollIntoView({behavior:'smooth',block:'start'});});
+ $('#bRe').onclick=async()=>{delete G.analysis;delete G.summary;delete G.report;await DB.put(G);showGame(G.id);};
+ drawBoard();window.scrollTo(0,0);}
+
+$('#bSet').onclick=()=>{sub();showSettings();};
+showList();
+</script>
+</body>
+</html>
