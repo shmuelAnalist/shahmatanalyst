@@ -81,7 +81,7 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 <script>
 /* ShahmatAnalyst for the phone. Everything runs on the phone: Stockfish (WebAssembly) finds the evaluations,
    core.py + coach.py (the same Python as the desktop program, run by Pyodide) turn them into move classes and the coach's text. */
-const APP_V='0.4';
+const APP_V='0.6';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m,ms=3500){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',ms);}
@@ -173,7 +173,7 @@ async function syncLichess(user){
 async function sync(){const cc=S.get('cc',''),li=S.get('li','');if(!cc&&!li){showSettings();return;}
  toast('מביא משחקים...',20000);let n=0;
  try{if(cc)n+=await syncChesscom(cc);if(li)n+=await syncLichess(li);toast(n?`נוספו ${n} משחקים`:'אין משחקים חדשים');}catch(e){toast(e.message||'שגיאה בהבאת המשחקים',6000);}
- showList();}
+ home();}
 
 /* ---------- analysis ---------- */
 let BUSY=false;
@@ -200,7 +200,10 @@ async function analyse(g,onP){
   g.analysis=res.analysis;g.summary=res.summary;g.report=res.report;g.opening=g.opening||P.opening;await DB.put(g);}
  finally{BUSY=false;}}
 
-/* ---------- screens ---------- */
+/* ---------- screens + back button ---------- */
+function sub(){if(history.state&&history.state.sub)history.replaceState({sub:1},'');else history.pushState({sub:1},'');}
+function home(){if(history.state&&history.state.sub)history.back();else showList();}
+window.addEventListener('popstate',()=>showList());
 function showSettings(){const v=$('#view');
  v.innerHTML=`<div class="card"><h3 style="margin:0">הגדרות</h3>
  <label>שם משתמש ב-chess.com</label><input id="iCc" value="${esc(S.get('cc',''))}" autocapitalize="off" autocomplete="off" placeholder="למשל: shmuel_1989">
@@ -214,7 +217,7 @@ function showSettings(){const v=$('#view');
  <button id="bClr">מחק את כל המשחקים מהטלפון</button></div>`;
  $('#iNot').value=NOTATION;$('#iDep').value=String(S.get('depth',12));
  $('#bSave').onclick=()=>{S.set('cc',$('#iCc').value.trim());S.set('li',$('#iLi').value.trim());S.set('notation',NOTATION=$('#iNot').value);S.set('depth',+$('#iDep').value);sync();};
- $('#bClr').onclick=async()=>{if(confirm('למחוק את כל המשחקים והניתוחים מהטלפון?')){await DB.clear();toast('נמחק');showList();}};}
+ $('#bClr').onclick=async()=>{if(confirm('למחוק את כל המשחקים והניתוחים מהטלפון?')){await DB.clear();toast('נמחק');home();}};}
 
 async function showList(){const v=$('#view');
  const games=(await DB.all()).sort((a,b)=>b.end-a.end);
@@ -225,7 +228,7 @@ async function showList(){const v=$('#view');
   <div class="meta">${d.getDate()}.${d.getMonth()+1} · ${g.my_color==='white'?'לבן':'שחור'} · ${esc(g.opening||'')}</div></div>
   ${s?`<span class="acc">${s.accuracy}%</span><span class="badges">${badge(s.blunder,'blunder')}${badge(s.mistake,'mistake')}${badge(s.great+s.brilliant,s.brilliant?'brilliant':'great')}</span>`:'<span class="hint">לא נותח</span>'}
   <span class="res ${g.my_result}">${{win:'ניצחון',loss:'הפסד',draw:'תיקו'}[g.my_result]||''}</span></div>`;}).join(''):'<p class="center hint">אין משחקים עדיין. לחץ על "הבא משחקים חדשים".</p>'}</div>`;
- $('#bSync').onclick=sync;v.querySelectorAll('.game').forEach(e=>e.onclick=()=>showGame(e.dataset.id));
+ $('#bSync').onclick=sync;v.querySelectorAll('.game').forEach(e=>e.onclick=()=>{sub();showGame(e.dataset.id);});
  window.scrollTo(0,0);py();}   /* start loading Python in the background */
 
 /* ---------- one game ---------- */
@@ -244,16 +247,17 @@ function drawBoard(){const flip=G.my_color==='black';const m=PLY>0&&G.analysis?G
   (m.best&&m.best!==m.san&&!['best','book','brilliant','great'].includes(m.cls)?`<div class="hint">המהלך הכי טוב היה: ${esc(heSan(m.best))}</div>`:'');}
  document.querySelectorAll('.moves span[data-p]').forEach(s=>s.classList.toggle('cur',+s.dataset.p===PLY));
  document.querySelectorAll('.mom').forEach(d=>d.classList.toggle('active',+d.dataset.p===PLY));
- const cur=document.querySelector('.moves .cur');if(cur)cur.scrollIntoView({block:'nearest',inline:'nearest'});}
+ const cur=document.querySelector('.moves .cur'),box=document.querySelector('.moves');
+ if(cur&&box){const t=cur.offsetTop-box.offsetTop;if(t<box.scrollTop)box.scrollTop=t;else if(t+cur.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=t+cur.offsetHeight-box.clientHeight;}}
 function go(p){if(!G.analysis)return;PLY=Math.max(0,Math.min(G.analysis.length,p));drawBoard();}
 function coachLine(l){const e=esc(heText(l));return l.startsWith('💡')?`<p class="lesson">${e}</p>`:`<p>${e}</p>`;}
 async function showGame(id){G=await DB.get(id);PLY=0;const v=$('#view');
  const head=`<div class="row" style="margin-bottom:8px"><button id="bBack">→ חזרה</button><div class="grow"><b>${esc(G.opp)}</b> <span class="hint">(${esc(G.oppElo)})</span><div class="hint">${esc(G.opening||'')}</div></div><span class="res ${G.my_result}">${{win:'ניצחון',loss:'הפסד',draw:'תיקו'}[G.my_result]||''}</span></div>`;
  if(!G.analysis){v.innerHTML=head+`<div class="card center"><p>המשחק עוד לא נותח.</p><button class="primary" id="bAn">🎓 נתח עם המאמן</button>
   <div id="pw" hidden><div class="prog"><div id="pb"></div></div><div class="hint" id="pt"></div></div></div>`;
-  $('#bBack').onclick=showList;
+  $('#bBack').onclick=home;
   $('#bAn').onclick=async()=>{$('#bAn').disabled=true;$('#pw').hidden=false;
-   try{await analyse(G,(p,t)=>{$('#pb').style.width=p+'%';$('#pt').textContent=t;});showGame(G.id);}
+   try{await analyse(G,(p,t)=>{const b=$('#pb'),x=$('#pt');if(b)b.style.width=p+'%';if(x)x.textContent=t;});showGame(G.id);}
    catch(e){console.error(e);toast('הניתוח נכשל: '+(e.message||e),8000);$('#bAn').disabled=false;}};return;}
  const s=G.summary[G.my_color==='white'?'w':'b'],o=G.summary[G.my_color==='white'?'b':'w'],R=G.report||{};
  let mv='';G.analysis.forEach(m=>{if(m.color==='w')mv+=`<span class="n">${(m.ply+1)>>1}.</span>`;mv+=`<span data-p="${m.ply}" style="${['blunder','mistake','miss','great','brilliant'].includes(m.cls)?'color:'+CLS[m.cls][1]+';font-weight:800':''}">${esc(heSan(m.san))}${['blunder','mistake','inaccuracy','great','brilliant','miss'].includes(m.cls)?CLS[m.cls][0]:''}</span>`;});
@@ -266,13 +270,13 @@ async function showGame(id){G=await DB.get(id);PLY=0;const v=$('#view');
   ${R.king&&R.king.length?`<h4>${esc(R.king_title)}</h4>`+R.king.map(x=>`<p>${esc(heText(x))}</p>`).join(''):''}
   ${R.lessons&&R.lessons.length?`<h4>${esc(R.lessons_title)}</h4><ul>${R.lessons.map(x=>`<li>${esc(heText(x))}</li>`).join('')}</ul>`:''}
   <div class="row" style="margin-top:10px"><button id="bRe">נתח מחדש</button><a class="hint" href="${esc(G.url)}" target="_blank" rel="noopener">פתח באתר</a></div></div>`;
- $('#bBack').onclick=showList;$('#nF').onclick=()=>go(0);$('#nP').onclick=()=>go(PLY-1);$('#nN').onclick=()=>go(PLY+1);$('#nL').onclick=()=>go(G.analysis.length);
+ $('#bBack').onclick=home;$('#nF').onclick=()=>go(0);$('#nP').onclick=()=>go(PLY-1);$('#nN').onclick=()=>go(PLY+1);$('#nL').onclick=()=>go(G.analysis.length);
  v.querySelectorAll('.moves span[data-p]').forEach(s=>s.onclick=()=>go(+s.dataset.p));
  v.querySelectorAll('.mom').forEach(d=>d.onclick=()=>{go(+d.dataset.p);$('#board').scrollIntoView({behavior:'smooth',block:'start'});});
  $('#bRe').onclick=async()=>{delete G.analysis;delete G.summary;delete G.report;await DB.put(G);showGame(G.id);};
  drawBoard();window.scrollTo(0,0);}
 
-$('#bSet').onclick=showSettings;
+$('#bSet').onclick=()=>{sub();showSettings();};
 showList();
 </script>
 </body>
