@@ -13,6 +13,7 @@
 :root{--bg:#f4efe7;--card:#fffdf8;--line:#e4d9c6;--ink:#2b2118;--mute:#7a6a58;--acc:#8b5a2b;--light:#f0d9b5;--dark:#b58863;
  --c-best:#5b9a3c;--c-ex:#7fb35a;--c-ok:#9aa58c;--c-in:#d6a91e;--c-mi:#e07b28;--c-bl:#cf3b2c;--c-miss:#cf5a5a;--c-gr:#4f7fa8;--c-br:#1aa89a;--c-book:#a88a64}
 *{box-sizing:border-box}
+html,body,button,a,#board{touch-action:manipulation}   /* no double-tap zoom (iPhone); pinch with two fingers still works */
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
 header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 header img{width:34px;height:34px;border-radius:8px}
@@ -45,7 +46,15 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 #board .l{background:var(--light)}#board .d{background:var(--dark)}
 #board .hl.l{background:#f6eb72}#board .hl.d{background:#dcc34b}
 #board .sym{position:absolute;top:2%;right:2%;width:34%;height:34%;border-radius:50%;color:#fff;font-weight:900;font-size:min(3.2vw,18px);display:flex;align-items:center;justify-content:center;z-index:2;box-shadow:0 1px 3px #0005}
-.coord{position:absolute;font-size:10px;font-weight:700;opacity:.75}
+#board .sel{box-shadow:inset 0 0 0 4px #f6eb72}
+#board .dot::after{content:'';position:absolute;left:36%;top:36%;width:28%;height:28%;border-radius:50%;background:#0003;z-index:1}
+#board .dot.cap::after{left:4%;top:4%;width:92%;height:92%;background:none;border:4px solid #0003;box-sizing:border-box}
+#board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.var{background:#eef6ea;border:1px solid #cfe3c6;border-radius:10px;padding:8px 10px;margin-top:8px}
+.var .ln{direction:ltr;unicode-bidi:isolate;font-weight:700}.var .ln.he{direction:rtl}
+.coord{position:absolute;font-size:min(2.6vw,12px);line-height:1;font-weight:700;pointer-events:none;z-index:2}
+.coord.rk{top:3%;left:4%}.coord.fl{bottom:3%;right:5%}
+#board .l .coord{color:var(--dark)}#board .d .coord{color:var(--light)}
 .nav{display:flex;gap:6px;margin-top:8px;direction:ltr}   /* like a media player: back on the left, forward on the right */
 .nav button{flex:1;font-size:18px;padding:8px 0}
 .now{margin-top:8px;font-size:15px;min-height:46px}
@@ -68,6 +77,7 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 .big{font-size:22px;font-weight:800}
 .tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{flex:1}.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 </style>
+<script data-goatcounter="https://shahmatanalyst.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
 <header>
@@ -81,8 +91,10 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 <script>
 /* ShahmatAnalyst for the phone. Everything runs on the phone: Stockfish (WebAssembly) finds the evaluations,
    core.py + coach.py (the same Python as the desktop program, run by Pyodide) turn them into move classes and the coach's text. */
-const APP_V='0.8';
+const APP_V='0.11';
 const $=s=>document.querySelector(s);
+/* anonymous usage count (GoatCounter: no cookies, nothing personal) */
+function track(ev){try{if(window.goatcounter&&goatcounter.count)goatcounter.count({path:ev,title:ev,event:true});}catch(e){}}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m,ms=3500){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',ms);}
 const S={get(k,d){try{const v=localStorage.getItem('sa.'+k);return v===null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('sa.'+k,JSON.stringify(v));}catch(e){}}};
@@ -172,7 +184,7 @@ async function syncLichess(user){
    opp:(g.players[op].user||{}).name||'AI',oppElo:g.players[op].rating||'',myElo:g.players[me].rating||'',opening:(g.opening||{}).name||''});added++;}
  return added;}
 async function sync(){const cc=S.get('cc',''),li=S.get('li','');if(!cc&&!li){showSettings();return;}
- toast('מביא משחקים...',20000);let n=0;
+ toast('מביא משחקים...',20000);let n=0;track('sync');
  try{if(cc)n+=await syncChesscom(cc);if(li)n+=await syncLichess(li);toast(n?`נוספו ${n} משחקים`:'אין משחקים חדשים');}catch(e){toast(e.message||'שגיאה בהבאת המשחקים',6000);}
  home();}
 
@@ -198,7 +210,7 @@ async function analyse(g,onP){
     done++;onP(Math.round(100*done/n),`מנתח מהלכים... ${done}/${n}`);}}));
   onP(100,'המאמן כותב את הסיכום...');
   const res=JSON.parse(core.run_build(g.pgn,JSON.stringify(ev),JSON.stringify(bs),JSON.stringify(sc),g.my_color,g.my_result,depth,'he'));
-  g.analysis=res.analysis;g.summary=res.summary;g.report=res.report;g.opening=g.opening||P.opening;await DB.put(g);}
+  g.analysis=res.analysis;g.summary=res.summary;g.report=res.report;track('analyse');g.opening=g.opening||P.opening;await DB.put(g);}
  finally{BUSY=false;}}
 
 /* ---------- screens + back button ---------- */
@@ -237,24 +249,69 @@ async function showList(){const v=$('#view');
 /* ---------- one game ---------- */
 let G=null,PLY=0;
 function parseFen(f){const B={};f.split(' ')[0].split('/').forEach((r,ri)=>{let c=0;for(const ch of r){if(/\d/.test(ch))c+=+ch;else{B['abcdefgh'[c]+(8-ri)]=ch;c++;}}});return B;}
-function drawBoard(){const flip=G.my_color==='black';const m=PLY>0&&G.analysis?G.analysis[PLY-1]:null;
- const fen=PLY===0?(G.summary&&G.summary.start_fen||'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'):G.analysis[PLY-1].fen;
- const B=parseFen(fen),hl=m?[m.uci.slice(0,2),m.uci.slice(2,4)]:[];let h='';
+let VAR=null,SEL=null,LEG=null,LEGF=null;           /* VAR: your own line {base, moves:[{uci,san,fen}], i} */
+function startFen(){return G.summary&&G.summary.start_fen||'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';}
+function curFen(){return VAR&&VAR.i>0?VAR.moves[VAR.i-1].fen:(PLY===0?startFen():G.analysis[PLY-1].fen);}
+function inVar(){return VAR&&VAR.i>0;}
+function sqXY(sq,flip){const f='abcdefgh'.indexOf(sq[0]),r=+sq[1];return [(flip?7-f:f)+.5,(flip?r-1:8-r)+.5];}
+function arrowSVG(uci,flip,col){if(!/^[a-h][1-8][a-h][1-8]/.test(uci||''))return '';
+ let [ax,ay]=sqXY(uci.slice(0,2),flip),[bx,by]=sqXY(uci.slice(2,4),flip);const dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,px=-uy,py=ux;
+ ax+=ux*.2;ay+=uy*.2;const w=.09,hw=.27,h=.45,sx=bx-ux*h,sy=by-uy*h,P=(x,y)=>x.toFixed(3)+','+y.toFixed(3);
+ return `<svg viewBox="0 0 8 8"><polygon fill="${col}" points="${[P(ax+px*w,ay+py*w),P(sx+px*w,sy+py*w),P(sx+px*hw,sy+py*hw),P(bx,by),P(sx-px*hw,sy-py*hw),P(sx-px*w,sy-py*w),P(ax-px*w,ay-py*w)].join(' ')}"/></svg>`;}
+function fmtEv(cp){if(cp==null)return '';if(Math.abs(cp)>=9000){const n=10000-Math.abs(cp);return n?`מט ב-${n} ל${cp>0?'לבן':'שחור'}`:'מט';}
+ return (cp>0?'+':'')+(cp/100).toFixed(1);}
+function drawBoard(){const flip=G.my_color==='black';const m=!inVar()&&PLY>0&&G.analysis?G.analysis[PLY-1]:null;
+ const fen=curFen(),B=parseFen(fen),last=inVar()?VAR.moves[VAR.i-1].uci:m?m.uci:'',hl=last?[last.slice(0,2),last.slice(2,4)]:[];
+ const dests=SEL&&LEG&&LEGF===fen?Object.keys(LEG).filter(u=>u.startsWith(SEL)).map(u=>u.slice(2,4)):[];let h='';
  for(let r=0;r<8;r++)for(let c=0;c<8;c++){const rank=flip?r+1:8-r,file='abcdefgh'[flip?7-c:c],sq=file+rank,p=B[sq];
   const sym=m&&sq===hl[1]&&CLS[m.cls]&&m.cls!=='ok'?`<span class="sym" style="background:${CLS[m.cls][1]}">${CLS[m.cls][0]}</span>`:'';
-  h+=`<div class="${(r+c)%2?'d':'l'}${hl.includes(sq)?' hl':''}">${p?`<img src="pieces/${p===p.toUpperCase()?'w':'b'}${p.toUpperCase()}.svg" alt="">`:''}${sym}</div>`;}
+  const he=NOTATION==='he'||NOTATION==='hef',crd=(c===0?`<span class="coord rk">${rank}</span>`:'')+(r===7?`<span class="coord fl">${he?'אבגדהוזח'['abcdefgh'.indexOf(file)]:file}</span>`:'');
+  h+=`<div data-sq="${sq}" class=""${(r+c)%2?'d':'l'}${hl.includes(sq)?' hl':''}${sq===SEL?' sel':''}${dests.includes(sq)?(p?' dot cap':' dot'):''}">${p?`<img src="pieces/${p===p.toUpperCase()?'w':'b'}${p.toUpperCase()}.svg" alt="">`:''}${sym}${crd}</div>`;}
+ /* green arrow = the best move in the position on the board */
+ let best='';if(inVar()){if(LIVE.fen===fen&&LIVE.pv)best=LIVE.pv[0];}else if(PLY<G.analysis.length)best=G.analysis[PLY].best_uci;
+ h+=arrowSVG(best,flip,'rgba(46,140,60,.78)');
  $('#board').innerHTML=h;
- const nw=$('#now');if(!m){nw.innerHTML='<span class="hint">עמדת הפתיחה. לחץ ◀ ▶ כדי לעבור על המהלכים.</span>';}
+ const nw=$('#now');
+ if(inVar()){const b=VAR.base,num=k=>{const ply=b+k+1;return (ply%2?((ply+1)>>1)+'.':(k===0?(ply>>1)+'...':''));};
+  const ln=VAR.moves.map((x,k)=>`<span style="unicode-bidi:isolate;${k===VAR.i-1?'background:var(--acc);color:#fff;border-radius:4px;padding:0 3px':''}"><span style="direction:ltr;unicode-bidi:isolate">${esc(num(k))}</span>${esc(heSan(x.san))}</span>`).join(' ');
+  let ev='<span class="hint">המנוע חושב...</span>';
+  if(LIVE.fen===fen){const bl=LIVE.line||[];ev=`הערכה: <b class="ltr" style="unicode-bidi:isolate">${esc(fmtEv(LIVE.cp))}</b>`+(bl.length?` · המהלך הכי טוב: <b>${esc(heSan(bl[0]))}</b> <span class="hint" style="unicode-bidi:isolate">(${esc(bl.map(heSan).join(' '))})</span>`:'');}
+  nw.innerHTML=`<div class="var"><div class="row"><div class="grow">🧪 הקו שלך: <span class="ln${NOTATION==='he'||NOTATION==='hef'?' he':''}">${ln}</span></div><button id="bVx">✕ חזרה למשחק</button></div><div style="margin-top:4px">${ev}</div></div>`;
+  $('#bVx').onclick=()=>{const p=VAR.base;VAR=null;go(p);};}
+ else if(!m){nw.innerHTML='<span class="hint">עמדת הפתיחה. לחץ ◀ ▶ כדי לעבור על המהלכים, או הזז כלי על הלוח כדי לבדוק מהלך אחר.</span>';}
  else{const n=(m.ply+1)>>1,lab=n+(m.color==='w'?'.':'...')+heSan(m.san);
   nw.innerHTML=`<b>${esc(lab)}</b> · <span style="color:${CLS[m.cls]?CLS[m.cls][1]:'inherit'};font-weight:700">${CLS_HE[m.cls]||''}</span>`+
   (m.best&&m.best!==m.san&&!['best','book','brilliant','great'].includes(m.cls)?`<div class="hint">המהלך הכי טוב היה: ${esc(heSan(m.best))}</div>`:'');}
- document.querySelectorAll('.moves span[data-p]').forEach(s=>s.classList.toggle('cur',+s.dataset.p===PLY));
+ document.querySelectorAll('.moves span[data-p]').forEach(s=>s.classList.toggle('cur',!inVar()&&+s.dataset.p===PLY));
  document.querySelectorAll('.mom').forEach(d=>d.classList.toggle('active',+d.dataset.p===PLY));
  const cur=document.querySelector('.moves .cur'),box=document.querySelector('.moves');
  if(cur&&box){const t=cur.offsetTop-box.offsetTop;if(t<box.scrollTop)box.scrollTop=t;else if(t+cur.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=t+cur.offsetHeight-box.clientHeight;}}
-function go(p){if(!G.analysis)return;PLY=Math.max(0,Math.min(G.analysis.length,p));drawBoard();}
+function go(p){if(!G.analysis)return;VAR=null;SEL=null;PLY=Math.max(0,Math.min(G.analysis.length,p));drawBoard();}
+function step(d){SEL=null;
+ if(VAR){if(d<0){if(VAR.i>0)VAR.i--;else{const p=VAR.base;VAR=null;go(p-1);return;}}else if(VAR.i<VAR.moves.length)VAR.i++;drawBoard();live();return;}
+ go(PLY+d);}
+/* ---------- moving pieces yourself: tap a piece, then tap where it goes ---------- */
+async function tapSq(sq){if(!G.analysis)return;
+ if(!PY){toast('טוען את הלוח... עוד רגע',2500);try{await py();}catch(e){}return;}
+ const fen=curFen();if(LEGF!==fen){LEG=JSON.parse(PY.legal(fen));LEGF=fen;}
+ if(SEL){const u=Object.keys(LEG).find(x=>x.slice(0,4)===SEL+sq&&(x.length===4||x[4]==='q'));
+  if(u){SEL=null;playMove(u);return;}}
+ SEL=Object.keys(LEG).some(x=>x.startsWith(sq))&&SEL!==sq?sq:null;drawBoard();}
+function playMove(u){const fen=curFen();
+ if(!VAR&&PLY<G.analysis.length&&G.analysis[PLY].uci===u){go(PLY+1);return;}          /* the move that was played in the game */
+ if(VAR&&VAR.i<VAR.moves.length&&VAR.moves[VAR.i].uci===u){VAR.i++;drawBoard();live();return;}
+ const r=JSON.parse(PY.push(fen,u));if(!VAR)VAR={base:PLY,moves:[],i:0};
+ VAR.moves.length=VAR.i;VAR.moves.push({uci:u,san:r.san,fen:r.fen});VAR.i++;drawBoard();live();}
+/* the engine looks at every position of your own line */
+let LIVE={fen:null},LWANT=null,LRUN=false;const LE=new Eng();
+async function live(){LWANT=inVar()?curFen():null;if(!LWANT||LRUN)return;LRUN=true;
+ try{await LE.start();
+  while(LWANT&&LWANT!==LIVE.fen){const fen=LWANT;const r=await LE.analyse(fen,18,1500,1);
+   if(LWANT===fen){let line=[];try{if(PY)line=JSON.parse(PY.san_line(fen,JSON.stringify((r.pv||[]).slice(0,5))));}catch(e){}
+    LIVE={fen,cp:r.cp,pv:r.pv,line};if(G&&curFen()===fen)drawBoard();}}}
+ catch(e){console.error(e);}finally{LRUN=false;}}
 function coachLine(l){const e=esc(heText(l));return l.startsWith('💡')?`<p class="lesson">${e}</p>`:`<p>${e}</p>`;}
-async function showGame(id){G=await DB.get(id);PLY=0;const v=$('#view');
+async function showGame(id){G=await DB.get(id);PLY=0;VAR=null;SEL=null;py();const v=$('#view');
  const head=`<div class="row" style="margin-bottom:8px"><button id="bBack">→ חזרה</button><div class="grow"><b>${esc(G.opp)}</b> <span class="hint">(${esc(G.oppElo)})</span><div class="hint">${esc(G.opening||'')}</div></div><span class="res ${G.my_result}">${{win:'ניצחון',loss:'הפסד',draw:'תיקו'}[G.my_result]||''}</span></div>`;
  if(!G.analysis){v.innerHTML=head+`<div class="card center"><p>המשחק עוד לא נותח.</p><button class="primary" id="bAn">🎓 נתח עם המאמן</button>
   <div id="pw" hidden><div class="prog"><div id="pb"></div></div><div class="hint" id="pt"></div></div></div>`;
@@ -273,7 +330,7 @@ async function showGame(id){G=await DB.get(id);PLY=0;const v=$('#view');
   ${R.king&&R.king.length?`<h4>${esc(R.king_title)}</h4>`+R.king.map(x=>`<p>${esc(heText(x))}</p>`).join(''):''}
   ${R.lessons&&R.lessons.length?`<h4>${esc(R.lessons_title)}</h4><ul>${R.lessons.map(x=>`<li>${esc(heText(x))}</li>`).join('')}</ul>`:''}
   <div class="row" style="margin-top:10px"><button id="bRe">נתח מחדש</button><a class="hint" href="${esc(G.url)}" target="_blank" rel="noopener">פתח באתר</a></div></div>`;
- $('#bBack').onclick=home;$('#nF').onclick=()=>go(0);$('#nP').onclick=()=>go(PLY-1);$('#nN').onclick=()=>go(PLY+1);$('#nL').onclick=()=>go(G.analysis.length);
+ $('#bBack').onclick=home;$('#nF').onclick=()=>go(0);$('#nP').onclick=()=>step(-1);$('#nN').onclick=()=>step(1);$('#board').onclick=e=>{const d=e.target.closest('[data-sq]');if(d)tapSq(d.dataset.sq);};$('#nL').onclick=()=>go(G.analysis.length);
  v.querySelectorAll('.moves span[data-p]').forEach(s=>s.onclick=()=>go(+s.dataset.p));
  v.querySelectorAll('.mom').forEach(d=>d.onclick=()=>{go(+d.dataset.p);$('#board').scrollIntoView({behavior:'smooth',block:'start'});});
  $('#bRe').onclick=async()=>{delete G.analysis;delete G.summary;delete G.report;await DB.put(G);showGame(G.id);};

@@ -407,3 +407,29 @@ def run_build(pgn, evals_json, bests_json, seconds_json, my_color, my_result, de
     out, summ = build(pgn, json.loads(evals_json), json.loads(bests_json), json.loads(seconds_json), my_color, depth)
     rep = coach.report({"analysis": out, "summary": summ, "my_color": my_color, "my_result": my_result}, lang)
     return json.dumps({"analysis": out, "summary": summ, "report": rep}, ensure_ascii=False)
+
+# ---------- for trying your own moves on the board (phone app) ----------
+def legal(fen):
+    b = chess.Board(fen)
+    return json.dumps({m.uci(): b.san(m) for m in b.legal_moves})
+
+def push(fen, uci):
+    b = chess.Board(fen)
+    m = chess.Move.from_uci(uci)
+    san = b.san(m)
+    b.push(m)
+    return json.dumps({"fen": b.fen(), "san": san})
+
+def san_line(fen, ucis_json):
+    b = chess.Board(fen)
+    out = []
+    for u in json.loads(ucis_json):
+        try:
+            m = chess.Move.from_uci(u)
+        except ValueError:
+            break
+        if m not in b.legal_moves:
+            break
+        out.append(b.san(m))
+        b.push(m)
+    return json.dumps(out)
