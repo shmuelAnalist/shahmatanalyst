@@ -92,7 +92,7 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 <script>
 /* ShahmatAnalyst for the phone. Everything runs on the phone: Stockfish (WebAssembly) finds the evaluations,
    core.py + coach.py (the same Python as the desktop program, run by Pyodide) turn them into move classes and the coach's text. */
-const APP_V='0.13';
+const APP_V='0.14';
 const $=s=>document.querySelector(s);
 /* anonymous usage count (GoatCounter: no cookies, nothing personal) */
 function track(ev){try{if(window.goatcounter&&goatcounter.count)goatcounter.count({path:ev,title:ev,event:true});}catch(e){}}
@@ -162,6 +162,30 @@ async function engines(){const want=Math.max(1,Math.min(4,(navigator.hardwareCon
  const ok=[];for(const e of POOL){try{await e.start();ok.push(e);}catch(err){break;}}   /* if the phone cannot start more, use what started */
  if(!ok.length)throw new Error('המנוע לא נטען');return ok;}
 
+
+/* ---------- install as an app (home-screen icon, opens without the browser bar) ---------- */
+let INSTALL_EV=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL_EV=e;});
+window.addEventListener('appinstalled',()=>{INSTALL_EV=null;track('installed');toast('האפליקציה הותקנה 🎉 תמצאו אותה במסך הבית',5000);});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+function isApp(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;}
+function isIOS(){return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
+async function install(){track('install-click');
+ if(INSTALL_EV){const ev=INSTALL_EV;INSTALL_EV=null;ev.prompt();try{await ev.userChoice;}catch(e){}return;}   /* Android/Chrome: the phone's own install window */
+ installHelp();}
+function installHelp(){const ios=isIOS(),d=document.createElement('div');
+ const share='<svg width="20" height="20" viewBox="0 0 24 24" style="vertical-align:-4px"><path d="M12 3v12M7 8l5-5 5 5" fill="none" stroke="#1a73e8" stroke-width="2"/><path d="M5 11v9h14v-9" fill="none" stroke="#1a73e8" stroke-width="2"/></svg>';
+ const steps=ios?[`לחצו על כפתור השיתוף ${share} (בספארי הוא בתחתית המסך)`,'גללו למטה ולחצו על <b>"הוספה למסך הבית"</b> ➕','לחצו <b>"הוסף"</b> למעלה בצד – וזהו!']
+  :['לחצו על <b>⋮</b> (שלוש הנקודות) למעלה בפינת הדפדפן','לחצו על <b>"התקנת אפליקציה"</b> או <b>"הוספה למסך הבית"</b>','אשרו – וזהו!'];
+ d.style.cssText='position:fixed;inset:0;background:#0008;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px';
+ d.innerHTML=`<div class="card" style="max-width:420px;width:100%;margin:0"><h2 style="margin:0 0 6px">📲 התקנה כאפליקציה</h2>
+ <p class="hint" style="margin:0 0 10px">שלושה צעדים, פעם אחת בלבד. אחר כך יהיה לכם אייקון של המאמן במסך הבית, והוא ייפתח כמו אפליקציה רגילה.</p>
+ <ol style="margin:0;padding-inline-start:22px;line-height:1.9">${steps.map(x=>`<li>${x}</li>`).join('')}</ol>
+ ${ios?'<p class="hint" style="margin:10px 0 0">באייפון זה עובד מספארי. אם פתחתם מוואטסאפ או מכרום – פתחו קודם את הקישור בספארי.</p>':''}
+ <button class="primary" style="width:100%;margin-top:12px">הבנתי</button></div>`;
+ d.onclick=e=>{if(e.target===d||e.target.tagName==='BUTTON')d.remove();};document.body.appendChild(d);}
+function installBox(){return isApp()?'<p class="hint" style="margin:0">✓ אתם כבר משתמשים באפליקציה מהמסך הבית.</p>'
+ :'<button class="grow" id="bInst" style="width:100%;border:2px solid var(--acc);color:var(--acc);font-weight:700">📲 התקן כאפליקציה בטלפון</button><p class="hint" style="margin:4px 0 0">אייקון במסך הבית, נפתח בלי הדפדפן.</p>';}
 
 /* ---------- playing against the coach (like the desktop program) ---------- */
 const PE=new Eng();
@@ -340,6 +364,7 @@ function home(){if(history.state&&history.state.sub)history.back();else showList
 window.addEventListener('popstate',()=>showList());
 function showSettings(){const v=$('#view');
  v.innerHTML=`<div class="card"><h3 style="margin:0">הגדרות</h3>
+ <div style="margin:10px 0 4px">${installBox()}</div>
  <label>שם משתמש ב-chess.com</label><input id="iCc" value="${esc(S.get('cc',''))}" autocapitalize="off" autocomplete="off" placeholder="למשל: shmuel_1989">
  <label>שם משתמש ב-Lichess (לא חובה)</label><input id="iLi" value="${esc(S.get('li',''))}" autocapitalize="off" autocomplete="off">
  <label>כתיב המהלכים</label><select id="iNot"><option value="he">עברית באותיות (פ-ו3)</option><option value="hef">עברית עם ציורי כלים (♘ו3)</option><option value="en">אנגלית (Nf3)</option><option value="enf">אנגלית עם ציורי כלים (♘f3)</option></select>
@@ -348,24 +373,23 @@ function showSettings(){const v=$('#view');
  <div class="row" style="margin-top:14px"><button class="primary grow" id="bSave">שמור והבא משחקים</button></div>
  <div class="row" style="margin-top:8px"><button class="grow" id="bPlay2">♟ שחק עם המאמן (בלי שם משתמש)</button></div>
  <div class="row" style="margin-top:14px"><a class="grow" href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener" style="display:block;text-align:center;padding:10px;border:2px solid var(--acc);border-radius:10px;color:var(--acc);font-weight:700;text-decoration:none">💬 שליחת משוב / דיווח על באג</a></div>
- <p class="hint" style="margin-top:14px">כדי שזה ייראה כמו אפליקציה: בתפריט של הדפדפן לוחצים "הוסף למסך הבית".</p>
  <p class="hint">ShahmatAnalyst · תוכנה חופשית בקוד פתוח (GPLv3) · משתמשת ב-Stockfish (GPLv3) · גרסת טלפון ${APP_V}</p>
  <button id="bClr">מחק את כל המשחקים מהטלפון</button></div>`;
  $('#iNot').value=NOTATION;$('#iDep').value=String(S.get('depth',12));
- $('#bPlay2').onclick=()=>{sub();showPlay();};$('#bSave').onclick=()=>{S.set('cc',$('#iCc').value.trim());S.set('li',$('#iLi').value.trim());S.set('notation',NOTATION=$('#iNot').value);S.set('depth',+$('#iDep').value);sync();};
+ if($('#bInst'))$('#bInst').onclick=install;$('#bPlay2').onclick=()=>{sub();showPlay();};$('#bSave').onclick=()=>{S.set('cc',$('#iCc').value.trim());S.set('li',$('#iLi').value.trim());S.set('notation',NOTATION=$('#iNot').value);S.set('depth',+$('#iDep').value);sync();};
  $('#bClr').onclick=async()=>{if(confirm('למחוק את כל המשחקים והניתוחים מהטלפון?')){await DB.clear();toast('נמחק');home();}};}
 
 async function showList(){const v=$('#view');
  const games=(await DB.all()).sort((a,b)=>b.end-a.end);
  if(!games.length&&!S.get('cc','')&&!S.get('li','')){showSettings();return;}
- v.innerHTML=`<div class="row" style="margin-bottom:10px"><button class="primary grow" id="bSync">🔄 הבא משחקים חדשים</button><button class="grow" id="bPlay">♟ שחק עם המאמן</button></div>
+ v.innerHTML=`${!isApp()&&!S.get('instNo',false)?`<div class="card" id="instBan" style="display:flex;align-items:center;gap:8px;padding:10px 12px;margin-bottom:10px"><span class="grow">📲 רוצים את המאמן כאפליקציה בטלפון?</span><button class="primary" id="bInst">התקנה</button><button id="bInstNo" aria-label="סגור">✕</button></div>`:''}<div class="row" style="margin-bottom:10px"><button class="primary grow" id="bSync">🔄 הבא משחקים חדשים</button><button class="grow" id="bPlay">♟ שחק עם המאמן</button></div>
  <div class="card">${games.length?games.map(g=>{const s=g.summary&&g.summary[g.my_color==='white'?'w':'b'];
   const d=new Date(g.end*1000);return `<div class="game" data-id="${esc(g.id)}"><div class="who"><div class="opp">${esc(g.opp)} <span class="hint">(${esc(g.oppElo)})</span></div>
   <div class="meta">${d.getDate()}.${d.getMonth()+1} · ${g.my_color==='white'?'לבן':'שחור'} · ${esc(g.opening||'')}</div></div>
   ${s?`<span class="acc">${s.accuracy}%</span><span class="badges">${badge(s.blunder,'blunder')}${badge(s.mistake,'mistake')}${badge(s.great+s.brilliant,s.brilliant?'brilliant':'great')}</span>`:'<span class="hint">לא נותח</span>'}
   <span class="res ${g.my_result}">${{win:'ניצחון',loss:'הפסד',draw:'תיקו'}[g.my_result]||''}</span></div>`;}).join(''):'<p class="center hint">אין משחקים עדיין. לחץ על "הבא משחקים חדשים".</p>'}</div>
  <p class="center hint" style="margin:14px 0 4px">יש רעיון או מצאת באג? <a href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener">💬 שלחו משוב</a></p>`;
- $('#bSync').onclick=sync;$('#bPlay').onclick=()=>{sub();showPlay();};v.querySelectorAll('.game').forEach(e=>e.onclick=()=>{sub();showGame(e.dataset.id);});
+ $('#bSync').onclick=sync;if($('#bInst')){$('#bInst').onclick=install;$('#bInstNo').onclick=()=>{S.set('instNo',true);$('#instBan').remove();};}$('#bPlay').onclick=()=>{sub();showPlay();};v.querySelectorAll('.game').forEach(e=>e.onclick=()=>{sub();showGame(e.dataset.id);});
  window.scrollTo(0,0);py();}   /* start loading Python in the background */
 
 /* ---------- one game ---------- */
