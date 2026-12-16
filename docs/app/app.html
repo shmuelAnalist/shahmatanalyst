@@ -47,6 +47,7 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 #board .hl.l{background:#f6eb72}#board .hl.d{background:#dcc34b}
 #board .sym{position:absolute;top:2%;right:2%;width:34%;height:34%;border-radius:50%;color:#fff;font-weight:900;font-size:min(3.2vw,18px);display:flex;align-items:center;justify-content:center;z-index:2;box-shadow:0 1px 3px #0005}
 #board .sel{box-shadow:inset 0 0 0 4px #f6eb72}
+#board .hsq{box-shadow:inset 0 0 0 4px #4caf50}
 #board .dot::after{content:'';position:absolute;left:36%;top:36%;width:28%;height:28%;border-radius:50%;background:#0003;z-index:1}
 #board .dot.cap::after{left:4%;top:4%;width:92%;height:92%;background:none;border:4px solid #0003;box-sizing:border-box}
 #board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
@@ -91,7 +92,7 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 <script>
 /* ShahmatAnalyst for the phone. Everything runs on the phone: Stockfish (WebAssembly) finds the evaluations,
    core.py + coach.py (the same Python as the desktop program, run by Pyodide) turn them into move classes and the coach's text. */
-const APP_V='0.12';
+const APP_V='0.13';
 const $=s=>document.querySelector(s);
 /* anonymous usage count (GoatCounter: no cookies, nothing personal) */
 function track(ev){try{if(window.goatcounter&&goatcounter.count)goatcounter.count({path:ev,title:ev,event:true});}catch(e){}}
@@ -153,13 +154,133 @@ class Eng{
     const si=t.indexOf('score');if(si<0)return;let cp;if(t[si+1]==='cp')cp=+t[si+2];else{const mm=+t[si+2];cp=mm>0?10000-mm:-(10000+mm);}
     if(t[si+3]==='lowerbound'||t[si+3]==='upperbound')return;
     lines[k]={cp:cp*stm,pv:t.slice(t.indexOf('pv')+1)};}
-   else if(l.startsWith('bestmove')){this.cb=null;const a=lines[1]||{cp:0,pv:[l.split(' ')[1]]};ok({cp:a.cp,pv:a.pv,second:lines[2]?lines[2].cp:null});}};
+   else if(l.startsWith('bestmove')){this.cb=null;const a=lines[1]||{cp:0,pv:[l.split(' ')[1]]};ok({cp:a.cp,pv:a.pv,second:lines[2]?lines[2].cp:null,lines:Object.keys(lines).sort((x,y)=>x-y).map(k=>lines[k])});}};
   this.w.postMessage('position fen '+fen);this.w.postMessage('go depth '+depth+' movetime '+ms);});}}
 const POOL=[];
 async function engines(){const want=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1));
  while(POOL.length<want)POOL.push(new Eng());
  const ok=[];for(const e of POOL){try{await e.start();ok.push(e);}catch(err){break;}}   /* if the phone cannot start more, use what started */
  if(!ok.length)throw new Error('המנוע לא נטען');return ok;}
+
+
+/* ---------- playing against the coach (like the desktop program) ---------- */
+const PE=new Eng();
+const PL=Object.assign({started:false,fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',moves:[],color:'w',over:null,warns:0,hints:0},S.get('pl',{}),
+ {elo:+S.get('pl_elo',1000),coach:S.get('pl_coach',true),busy:false,warn:null,sel:null,hint:0,hintMove:null,saved:null});
+let PLEG=null,PLEGF=null;
+function plKeep(){S.set('pl',{started:PL.started,fen:PL.fen,moves:PL.moves,color:PL.color,over:PL.over,warns:PL.warns,hints:PL.hints});}
+function plMyTurn(){return PL.started&&!PL.over&&!PL.busy&&!PL.warn&&PL.fen.split(' ')[1]===PL.color;}
+const PL_R={checkmate:'מט',stalemate:'פט',resign:'כניעה',insufficient_material:'אין מספיק חומר למט',threefold_repetition:'חזרה משולשת',fivefold_repetition:'חזרה משולשת',fifty_moves:'חוק 50 המהלכים',seventyfive_moves:'חוק 50 המהלכים'};
+async function showPlay(){const v=$('#view');
+ v.innerHTML=`<div class="row" style="margin-bottom:8px"><button id="bBack">→ חזרה</button><div class="grow"></div></div>
+ <div class="card" id="plSetup"></div>
+ <div class="card"><div id="board" class="board"></div>
+  <div class="nav" style="direction:rtl"><button id="plUndo">↶ חזור מהלך</button><button id="plHintB">💡 רמז</button><button id="plRes">🏳 כניעה</button></div>
+  <div id="plStat" class="now"></div><div id="plWarn"></div><div class="moves${NOTATION==='he'||NOTATION==='hef'?' he':''}" id="plMoves" style="margin-top:6px"></div></div>`;
+ $('#bBack').onclick=home;
+ $('#board').onclick=e=>{const d=e.target.closest('[data-sq]');if(d)plTap(d.dataset.sq);};
+ $('#plUndo').onclick=plUndo;$('#plHintB').onclick=plHint;
+ $('#plRes').onclick=()=>{if(PL.started&&!PL.over&&confirm('להיכנע במשחק הזה?'))plFinish(PL.color==='w'?'0-1':'1-0','resign');};
+ plRender();window.scrollTo(0,0);
+ try{await py();}catch(e){}
+ if(PL.started&&!PL.over&&PL.fen.split(' ')[1]!==PL.color&&!PL.busy)plEngine();}   /* came back in the middle of a game */
+function plRender(){if(!$('#plSetup'))return;plSetupCard();plDraw();plStatus();plWarnCard();}
+function plSetupCard(){const el=$('#plSetup');if(PL.started&&!PL.over){el.hidden=true;return;}el.hidden=false;
+ const col=S.get('pl_col','w'),lv=[400,600,800,1000,1200,1400,1600,1800,2000,2200];
+ el.innerHTML=`<h2 style="margin:0 0 8px">♟ משחק נגד המאמן</h2>
+ <label>אני משחק</label><div class="row" id="plCol">${[['w','לבן'],['b','שחור'],['r','אקראי']].map(([c,n])=>`<button data-c="${c}" class="grow${c===col?' primary':''}">${n}</button>`).join('')}</div>
+ <label style="margin-top:8px;display:block">רמת היריב</label><select id="plElo">${lv.map(x=>`<option value="${x}"${x===PL.elo?' selected':''}>${x}</option>`).join('')}</select>
+ <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="plCoach"${PL.coach?' checked':''} style="width:auto"> המאמן מזהיר לפני טעות</label>
+ <p class="hint" style="margin:6px 0 0">בחר רמה קרובה לדירוג שלך, ותעלה כשאתה מנצח בקלות.</p>
+ <button class="primary" id="plGo" style="width:100%;margin-top:10px">▶ התחל משחק</button>`;
+ el.querySelectorAll('#plCol button').forEach(b=>b.onclick=()=>{S.set('pl_col',b.dataset.c);plSetupCard();});
+ $('#plElo').onchange=()=>{PL.elo=+$('#plElo').value;S.set('pl_elo',PL.elo);};
+ $('#plCoach').onchange=()=>{PL.coach=$('#plCoach').checked;S.set('pl_coach',PL.coach);};
+ $('#plGo').onclick=()=>{const c=S.get('pl_col','w');plNew(c==='r'?(Math.random()<.5?'w':'b'):c);};}
+async function plNew(color){
+ Object.assign(PL,{started:true,fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',moves:[],color,over:null,busy:false,warn:null,warns:0,hints:0,sel:null,hint:0,hintMove:null,saved:null});
+ plKeep();plRender();track('play');
+ if(!PY){PL.busy='load';plStatus();try{await py();}catch(e){}PL.busy=false;plStatus();}
+ if(color==='b')await plEngine();}
+function plDraw(){const flip=PL.color==='b',fen=PL.fen,B=parseFen(fen),he=NOTATION==='he'||NOTATION==='hef';
+ const last=PL.moves.length?PL.moves[PL.moves.length-1].uci:'',hl=last?[last.slice(0,2),last.slice(2,4)]:[];
+ const dests=PL.sel&&PLEG&&PLEGF===fen?Object.keys(PLEG).filter(u=>u.startsWith(PL.sel)).map(u=>u.slice(2,4)):[];
+ const hintSq=PL.hint&&PL.hintMove?PL.hintMove.slice(0,2):'';let h='';
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){const rank=flip?r+1:8-r,file='abcdefgh'[flip?7-c:c],sq=file+rank,p=B[sq];
+  const crd=(c===0?`<span class="coord rk">${rank}</span>`:'')+(r===7?`<span class="coord fl">${he?'אבגדהוזח'['abcdefgh'.indexOf(file)]:file}</span>`:'');
+  h+=`<div data-sq="${sq}" class="${(r+c)%2?'d':'l'}${hl.includes(sq)?' hl':''}${sq===PL.sel?' sel':''}${sq===hintSq?' hsq':''}${dests.includes(sq)?(p?' dot cap':' dot'):''}">${p?`<img src="pieces/${p===p.toUpperCase()?'w':'b'}${p.toUpperCase()}.svg" alt="">`:''}${crd}</div>`;}
+ if(PL.warn)h+=arrowSVG(PL.warn.uci,flip,'rgba(200,50,43,.8)');
+ else if(PL.hint===2&&PL.hintMove)h+=arrowSVG(PL.hintMove,flip,'rgba(46,140,60,.8)');
+ $('#board').innerHTML=h;
+ let mv='';PL.moves.forEach((m,i)=>{if(i%2===0)mv+=`<span style="direction:ltr;unicode-bidi:isolate" class="hint">${i/2+1}.</span>`;mv+=`<span${i===PL.moves.length-1?' class="cur"':''}>${esc(heSan(m.san))}</span>`;});
+ $('#plMoves').innerHTML=mv;const box=$('#plMoves');box.scrollTop=box.scrollHeight;}
+function plStatus(){const s=$('#plStat');if(!s)return;
+ if(!PL.started){s.innerHTML='<span class="hint">בחר צבע ורמה ולחץ "התחל משחק". לוחצים על כלי ואז על המשבצת שאליה הוא זז.</span>';return;}
+ if(PL.over){const me=PL.color==='w'?'1-0':'0-1',res=PL.over.result==='1/2-1/2'?'תיקו':PL.over.result===me?'ניצחת! 🎉':'הפסדת';
+  s.innerHTML=`<b>המשחק נגמר: ${res}</b> <span class="hint">· ${PL_R[PL.over.reason]||''} · אזהרות של המאמן: ${PL.warns} · רמזים: ${PL.hints}</span>`+
+   (PL.saved?`<div style="margin-top:8px"><button class="primary" id="plRev" style="width:100%">🎓 נתח את המשחק עם המאמן</button></div>`:'');
+  if($('#plRev'))$('#plRev').onclick=()=>{const id=PL.saved;history.replaceState({sub:1},'');showGame(id);};return;}
+ const txt=PL.busy==='load'?'טוען את המאמן...':PL.busy==='check'?'המאמן בודק את המהלך...':PL.busy==='hint'?'המאמן מחפש רמז...':PL.busy?'המאמן חושב...':PL.warn?'🎓 המאמן עצר אותך רגע':'תורך'+(PL.check?' · <b style="color:var(--c-bl)">שח!</b>':'');
+ let hint='';if(PL.hint&&PL.hintMove&&!PL.busy){const san=PLEG&&PLEGF===PL.fen?PLEG[PL.hintMove]||'':'',pc=(san.match(/^[KQRBN]/)||['P'])[0];
+  const nm={K:'המלך',Q:'המלכה',R:'הצריח',B:'הרץ',N:'הפרש',P:'הרגלי'}[pc];
+  hint=PL.hint===1?`<div>💡 תחשוב על מהלך של ${nm} (המשבצת המסומנת בירוק). לחיצה נוספת על "רמז" תראה את המהלך עצמו.</div>`:`<div>💡 המהלך הכי טוב: <b style="unicode-bidi:isolate">${esc(heSan(san))}</b></div>`;}
+ s.innerHTML=`<b>${txt}</b> <span class="hint">· המאמן ${PL.elo} · אתה ב${PL.color==='w'?'לבן':'שחור'}</span>${hint}`;}
+function plWarnCard(){const w=$('#plWarn'),x=PL.warn;if(!w)return;if(!x){w.innerHTML='';return;}
+ w.innerHTML=`<div class="var" style="background:#fff4e5;border-color:#f0d3a8"><b>🎓 רגע, לפני שאתה משחק את <span style="unicode-bidi:isolate">${esc(heSan(x.san))}</span></b>
+ <p style="margin:6px 0">אחרי המהלך הזה העמדה עוברת מ${esc(x.before)} ל${esc(x.after)}.</p><p style="margin:6px 0">נסה למצוא בעצמך מה היריב יכול לעשות. ${esc(x.rule||'')}</p><div id="plWhy"></div>
+ <div class="row" style="flex-wrap:wrap;gap:6px"><button class="primary" id="plBk">↩ אחזור ואחשוב שוב</button>${(x.hint||(x.reply&&x.reply.length))?'<button id="plWy">💡 תראה לי למה</button>':''}<button id="plAny">שחק בכל זאת</button></div></div>`;
+ $('#plBk').onclick=()=>{PL.warn=null;plRender();};
+ if($('#plWy'))$('#plWy').onclick=()=>{$('#plWhy').innerHTML=(x.reply&&x.reply.length?`<p style="margin:6px 0">התשובה החזקה של היריב: <b style="unicode-bidi:isolate">${esc(heSan(x.reply[0]))}</b></p>`:'')+(x.hint?`<p style="margin:6px 0">${esc(heText(String(x.hint).replace(/[⁦-⁩]/g,'')))}.</p>`:'');$('#plWy').remove();};
+ $('#plAny').onclick=async()=>{const u=x.uci;PL.warn=null;plRender();await plPlay(u);};}
+async function plTap(sq){if(!plMyTurn())return;
+ if(!PY){toast('טוען... עוד רגע',2500);try{await py();}catch(e){}return;}
+ const fen=PL.fen;if(PLEGF!==fen){PLEG=JSON.parse(PY.legal(fen));PLEGF=fen;}
+ if(PL.sel){const u=Object.keys(PLEG).find(x=>x.slice(0,4)===PL.sel+sq&&(x.length===4||x[4]==='q'));if(u){PL.sel=null;await plTry(u);return;}}
+ PL.sel=Object.keys(PLEG).some(x=>x.startsWith(sq))&&PL.sel!==sq?sq:null;plDraw();}
+async function plTry(u){
+ if(PL.coach){PL.busy='check';plRender();let r={ok:true};
+  try{await PE.start();const fen=PL.fen,fen2=JSON.parse(PY.push(fen,u)).fen;
+   if(!JSON.parse(PY.play_state(fen2)).over){const before=await PE.analyse(fen,12,1500,1);
+    if(before.pv&&before.pv[0]!==u){const after=await PE.analyse(fen2,12,1500,1);
+     r=JSON.parse(PY.play_check(fen,u,JSON.stringify({cp:before.cp,pv:before.pv}),JSON.stringify({cp:after.cp,pv:after.pv}),'he'));}}}
+  catch(e){console.error(e);}
+  PL.busy=false;if(r.ok===false){PL.warn={uci:u,...r};PL.warns++;plKeep();plRender();return;}}
+ await plPlay(u);}
+async function plPlay(u){const r=JSON.parse(PY.push(PL.fen,u));PL.moves.push({uci:u,san:r.san,fen:PL.fen});PL.fen=r.fen;PL.hint=0;PL.hintMove=null;PL.sel=null;
+ const st=JSON.parse(PY.play_state(PL.fen));PL.check=st.check;plKeep();plRender();
+ if(st.over){await plFinish(st.result,st.reason);return;}await plEngine();}
+async function plEngine(){PL.busy=true;plRender();
+ try{await PE.start();const elo=Math.max(400,Math.min(2800,PL.elo)),fen=PL.fen;
+  const depth=elo<900?5:elo<1300?7:elo<1700?9:elo<2100?12:16,n=elo>=2500?1:6;
+  const r=await PE.analyse(fen,depth,3000,n);const sgn=fen.split(' ')[1]==='w'?1:-1;
+  const leg=JSON.parse(PY.legal(fen));let lines=(r.lines||[]).filter(L=>L.pv&&leg[L.pv[0]]),move;
+  if(!lines.length){const all=Object.keys(leg);move=all[Math.floor(Math.random()*all.length)];}
+  else{const best=Math.max(...lines.map(L=>sgn*L.cp)),temp=Math.max(10,(2500-elo)/5),w=lines.map(L=>Math.exp(-Math.min(3000,best-sgn*L.cp)/temp));
+   let pick;if(lines.length>2&&Math.random()<Math.max(0,(1400-elo)/3000))pick=lines[1+Math.floor(Math.random()*(lines.length-1))];   /* a weak player sometimes just misses the point */
+   else{let x=Math.random()*w.reduce((a,b)=>a+b,0);pick=lines[lines.length-1];for(let i=0;i<lines.length;i++){x-=w[i];if(x<=0){pick=lines[i];break;}}}
+   move=pick.pv[0];}
+  await new Promise(ok=>setTimeout(ok,300));
+  const m=JSON.parse(PY.push(fen,move));PL.moves.push({uci:move,san:m.san,fen});PL.fen=m.fen;
+  const st=JSON.parse(PY.play_state(PL.fen));PL.check=st.check;PL.busy=false;plKeep();plRender();
+  if(st.over)await plFinish(st.result,st.reason);}
+ catch(e){console.error(e);PL.busy=false;toast('המנוע לא הצליח לשחק, נסה שוב',5000);plRender();}}
+async function plFinish(result,reason){PL.over={result,reason};PL.busy=false;PL.warn=null;
+ if(PL.moves.length>=4&&PY){try{const me=PL.color==='w'?'white':'black',mine=PL.color==='w'?'1-0':'0-1';
+  const pgn=PY.play_pgn(JSON.stringify(PL.moves.map(m=>m.uci)),me,PL.elo,result,reason,S.get('cc','')||S.get('li','')||'אני');
+  const id='pl'+Date.now();await DB.put({id,src:'coach',url:'',pgn,end:Math.floor(Date.now()/1000),tc:'',my_color:me,my_result:result==='1/2-1/2'?'draw':result===mine?'win':'loss',
+   opp:'המאמן',oppElo:PL.elo,myElo:'',opening:''});PL.saved=id;toast('המשחק נשמר ברשימת המשחקים');}catch(e){console.error(e);}}
+ plKeep();plRender();}
+async function plUndo(){if(!PL.started||PL.busy||PL.warn||!PL.moves.length)return;if(PL.over&&PL.saved)return;PL.over=null;
+ let n=PL.fen.split(' ')[1]===PL.color?2:1;while(n-->0&&PL.moves.length)PL.fen=PL.moves.pop().fen;
+ if(PL.fen.split(' ')[1]!==PL.color&&PL.moves.length)PL.fen=PL.moves.pop().fen;
+ PL.sel=null;PL.hint=0;PL.hintMove=null;PL.check=false;plKeep();plRender();
+ if(PL.fen.split(' ')[1]!==PL.color)plEngine();}
+async function plHint(){if(!plMyTurn())return;if(!PY)return;
+ if(PL.hint===1){PL.hint=2;plRender();return;}if(PL.hint===2)return;
+ PL.busy='hint';plRender();
+ try{await PE.start();const r=await PE.analyse(PL.fen,14,1500,1);if(PLEGF!==PL.fen){PLEG=JSON.parse(PY.legal(PL.fen));PLEGF=PL.fen;}
+  if(r.pv&&PLEG[r.pv[0]]){PL.hintMove=r.pv[0];PL.hint=1;PL.hints++;plKeep();}}catch(e){console.error(e);}
+ PL.busy=false;plRender();}
 
 /* ---------- fetching games ---------- */
 async function syncChesscom(user){
@@ -225,25 +346,26 @@ function showSettings(){const v=$('#view');
  <label>עומק ניתוח</label><select id="iDep"><option value="10">10 - מהיר</option><option value="12">12 - רגיל</option><option value="14">14 - מדויק ואיטי יותר</option></select>
  <div class="hint" style="margin-top:6px">הניתוח רץ בתוך הטלפון. משחק שלם לוקח בערך דקה עד שלוש.</div>
  <div class="row" style="margin-top:14px"><button class="primary grow" id="bSave">שמור והבא משחקים</button></div>
+ <div class="row" style="margin-top:8px"><button class="grow" id="bPlay2">♟ שחק עם המאמן (בלי שם משתמש)</button></div>
  <div class="row" style="margin-top:14px"><a class="grow" href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener" style="display:block;text-align:center;padding:10px;border:2px solid var(--acc);border-radius:10px;color:var(--acc);font-weight:700;text-decoration:none">💬 שליחת משוב / דיווח על באג</a></div>
  <p class="hint" style="margin-top:14px">כדי שזה ייראה כמו אפליקציה: בתפריט של הדפדפן לוחצים "הוסף למסך הבית".</p>
  <p class="hint">ShahmatAnalyst · תוכנה חופשית בקוד פתוח (GPLv3) · משתמשת ב-Stockfish (GPLv3) · גרסת טלפון ${APP_V}</p>
  <button id="bClr">מחק את כל המשחקים מהטלפון</button></div>`;
  $('#iNot').value=NOTATION;$('#iDep').value=String(S.get('depth',12));
- $('#bSave').onclick=()=>{S.set('cc',$('#iCc').value.trim());S.set('li',$('#iLi').value.trim());S.set('notation',NOTATION=$('#iNot').value);S.set('depth',+$('#iDep').value);sync();};
+ $('#bPlay2').onclick=()=>{sub();showPlay();};$('#bSave').onclick=()=>{S.set('cc',$('#iCc').value.trim());S.set('li',$('#iLi').value.trim());S.set('notation',NOTATION=$('#iNot').value);S.set('depth',+$('#iDep').value);sync();};
  $('#bClr').onclick=async()=>{if(confirm('למחוק את כל המשחקים והניתוחים מהטלפון?')){await DB.clear();toast('נמחק');home();}};}
 
 async function showList(){const v=$('#view');
  const games=(await DB.all()).sort((a,b)=>b.end-a.end);
  if(!games.length&&!S.get('cc','')&&!S.get('li','')){showSettings();return;}
- v.innerHTML=`<div class="row" style="margin-bottom:10px"><button class="primary grow" id="bSync">🔄 הבא משחקים חדשים</button></div>
+ v.innerHTML=`<div class="row" style="margin-bottom:10px"><button class="primary grow" id="bSync">🔄 הבא משחקים חדשים</button><button class="grow" id="bPlay">♟ שחק עם המאמן</button></div>
  <div class="card">${games.length?games.map(g=>{const s=g.summary&&g.summary[g.my_color==='white'?'w':'b'];
   const d=new Date(g.end*1000);return `<div class="game" data-id="${esc(g.id)}"><div class="who"><div class="opp">${esc(g.opp)} <span class="hint">(${esc(g.oppElo)})</span></div>
   <div class="meta">${d.getDate()}.${d.getMonth()+1} · ${g.my_color==='white'?'לבן':'שחור'} · ${esc(g.opening||'')}</div></div>
   ${s?`<span class="acc">${s.accuracy}%</span><span class="badges">${badge(s.blunder,'blunder')}${badge(s.mistake,'mistake')}${badge(s.great+s.brilliant,s.brilliant?'brilliant':'great')}</span>`:'<span class="hint">לא נותח</span>'}
   <span class="res ${g.my_result}">${{win:'ניצחון',loss:'הפסד',draw:'תיקו'}[g.my_result]||''}</span></div>`;}).join(''):'<p class="center hint">אין משחקים עדיין. לחץ על "הבא משחקים חדשים".</p>'}</div>
  <p class="center hint" style="margin:14px 0 4px">יש רעיון או מצאת באג? <a href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener">💬 שלחו משוב</a></p>`;
- $('#bSync').onclick=sync;v.querySelectorAll('.game').forEach(e=>e.onclick=()=>{sub();showGame(e.dataset.id);});
+ $('#bSync').onclick=sync;$('#bPlay').onclick=()=>{sub();showPlay();};v.querySelectorAll('.game').forEach(e=>e.onclick=()=>{sub();showGame(e.dataset.id);});
  window.scrollTo(0,0);py();}   /* start loading Python in the background */
 
 /* ---------- one game ---------- */

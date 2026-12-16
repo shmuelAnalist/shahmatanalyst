@@ -433,3 +433,70 @@ def san_line(fen, ucis_json):
         out.append(b.san(m))
         b.push(m)
     return json.dumps(out)
+
+# ---------- playing against the coach (phone app). The engine runs in JavaScript; Python does the chess and the coach's words ----------
+def play_state(fen):
+    b = chess.Board(fen)
+    out = {"over": b.is_game_over(claim_draw=True), "check": b.is_check()}
+    if out["over"]:
+        o = b.outcome(claim_draw=True)
+        out["result"] = o.result() if o else "1/2-1/2"
+        out["reason"] = o.termination.name.lower() if o else "draw"
+    return json.dumps(out)
+
+def play_check(fen, uci, before_json, after_json, lang="he"):
+    """Like the desktop program: is the player's move a serious mistake? If so, say why (without the answer).
+    before/after = the engine's look at the position before and after the move: {"cp": from White's view, "pv": [uci, ...]}"""
+    import coach
+    b = chess.Board(fen)
+    m = chess.Move.from_uci(uci)
+    me = b.turn
+    sgn = 1 if me == chess.WHITE else -1
+    before, after = json.loads(before_json), json.loads(after_json)
+    b2 = b.copy(stack=False)
+    san = b2.san(m)
+    b2.push(m)
+    if b2.is_game_over(claim_draw=True):
+        return json.dumps({"ok": True})
+    cb, ca = sgn * before["cp"], sgn * after["cp"]
+    drop = win_pct(cb) - win_pct(ca)
+    if drop < 15 or ca >= 400:
+        return json.dumps({"ok": True})
+    reply = []
+    tmp = b2.copy(stack=False)
+    for u in (after.get("pv") or [])[:6]:
+        try:
+            mv = chess.Move.from_uci(u)
+        except ValueError:
+            break
+        if mv not in tmp.legal_moves:
+            break
+        reply.append(tmp.san(mv)); tmp.push(mv)
+    parts, key = [], None
+    try:
+        parts = [q for q in coach._explain_line(b, [san] + reply, me, lang, "reply", context=1)
+                 if coach._key_of(q, lang) != "trade"]
+        key = next((coach._LESSON.get(coach._key_of(q, lang)) for q in parts if coach._LESSON.get(coach._key_of(q, lang))), None)
+    except Exception:
+        pass
+    T = coach.TXT["en" if lang == "en" else "he"]
+    return json.dumps({"ok": False, "level": "blunder" if drop >= 30 else "mistake", "san": san,
+            "hint": coach._join(parts, lang) if parts else "", "reply": reply[:1], "rule": T["L"].get(key or "free", ""),
+            "before": coach._status(before["cp"], me == chess.WHITE, T), "after": coach._status(after["cp"], me == chess.WHITE, T)}, ensure_ascii=False)
+
+def play_pgn(moves_json, color, elo, result, reason, me):
+    import datetime
+    g = chess.pgn.Game()
+    bot = "המאמן %d" % int(elo)
+    g.headers["Event"] = "ShahmatAnalyst - game with the coach"
+    g.headers["Site"] = "ShahmatAnalyst"
+    g.headers["Date"] = datetime.date.today().strftime("%Y.%m.%d")
+    g.headers["White"], g.headers["Black"] = (me, bot) if color == "white" else (bot, me)
+    g.headers["WhiteElo" if color != "white" else "BlackElo"] = str(int(elo))
+    g.headers["Result"] = result
+    g.headers["Termination"] = reason
+    node, brd = g, chess.Board()
+    for u in json.loads(moves_json):
+        mv = chess.Move.from_uci(u)
+        node = node.add_variation(mv); brd.push(mv)
+    return str(g)
