@@ -92,7 +92,7 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 <script>
 /* ShahmatAnalyst for the phone. Everything runs on the phone: Stockfish (WebAssembly) finds the evaluations,
    core.py + coach.py (the same Python as the desktop program, run by Pyodide) turn them into move classes and the coach's text. */
-const APP_V='0.16';
+const APP_V='0.17';
 const $=s=>document.querySelector(s);
 /* anonymous usage count (GoatCounter: no cookies, nothing personal) */
 function track(ev){try{if(window.goatcounter&&goatcounter.count)goatcounter.count({path:ev,title:ev,event:true});}catch(e){}}
@@ -100,7 +100,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 function toast(m,ms=3500){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',ms);}
 const S={get(k,d){try{const v=localStorage.getItem('sa.'+k);return v===null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('sa.'+k,JSON.stringify(v));}catch(e){}}};
 /* language of the app: Hebrew or English (first time: the phone's language) */
-const LANG=S.get('lang',/^he|^iw/i.test(navigator.language||'')?'he':'en'),L=(h,e)=>LANG==='en'?e:h;
+const LANG=S.get('lang',(function(){const l=(navigator.languages||[navigator.language||'']).join(',');let z='';try{z=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){}return /(^|,)(he|iw)/i.test(l)||/Jerusalem|Tel_Aviv/.test(z);})()?'he':'en'),L=(h,e)=>LANG==='en'?e:h;
 document.documentElement.lang=LANG;document.documentElement.dir=LANG==='en'?'ltr':'rtl';
 {const sb=document.querySelector('header .sub');if(sb)sb.textContent=L('המאמן האישי שלך לשחמט','Your personal chess coach');const bs=document.getElementById('bSet');if(bs)bs.setAttribute('aria-label',L('הגדרות','Settings'));}
 
