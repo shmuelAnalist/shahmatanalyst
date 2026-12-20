@@ -92,7 +92,7 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 <script>
 /* ShahmatAnalyst for the phone. Everything runs on the phone: Stockfish (WebAssembly) finds the evaluations,
    core.py + coach.py (the same Python as the desktop program, run by Pyodide) turn them into move classes and the coach's text. */
-const APP_V='0.17';
+const APP_V='0.18';
 const $=s=>document.querySelector(s);
 /* anonymous usage count (GoatCounter: no cookies, nothing personal) */
 function track(ev){try{if(window.goatcounter&&goatcounter.count)goatcounter.count({path:ev,title:ev,event:true});}catch(e){}}
@@ -383,6 +383,7 @@ function showSettings(){const v=$('#view');
  <div class="row" style="margin-top:14px"><button class="primary grow" id="bSave">${L('שמור והבא משחקים','Save and fetch games')}</button></div>
  <div class="row" style="margin-top:8px"><button class="grow" id="bPlay2">♟ ${L('שחק עם המאמן (בלי שם משתמש)','Play against the coach (no username needed)')}</button></div>
  <div class="row" style="margin-top:14px"><a class="grow" href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener" style="display:block;text-align:center;padding:10px;border:2px solid var(--acc);border-radius:10px;color:var(--acc);font-weight:700;text-decoration:none">💬 ${L('שליחת משוב / דיווח על באג','Send feedback / report a bug')}</a></div>
+ <div class="row" style="margin-top:8px"><a class="grow" href="https://ko-fi.com/shahmatanalyst" target="_blank" rel="noopener" style="display:block;text-align:center;padding:10px;border:1px solid var(--line,#ddd);border-radius:10px;color:inherit;text-decoration:none">☕ ${L('אוהבים את המאמן? אפשר לתמוך בפרויקט (לא חובה)','Like the coach? Support the project (optional)')}</a></div>
  <p class="hint">ShahmatAnalyst · ${L('תוכנה חופשית בקוד פתוח (GPLv3) · משתמשת ב-Stockfish (GPLv3) · גרסת טלפון','free open-source software (GPLv3) · uses Stockfish (GPLv3) · phone version')} ${APP_V}</p>
  <button id="bClr">${L('מחק את כל המשחקים מהטלפון','Delete all games from this phone')}</button></div>`;
  $('#iNot').value=NOTATION;$('#iLang').value=LANG;$('#iLang').onchange=()=>{const v=$('#iLang').value;S.set('lang',v);S.set('notation',v==='en'?'en':'he');S.set('cc',$('#iCc').value.trim());S.set('li',$('#iLi').value.trim());location.reload();};$('#iDep').value=String(S.get('depth',12));
@@ -398,7 +399,7 @@ async function showList(){const v=$('#view');
   <div class="meta">${d.getDate()}.${d.getMonth()+1} · ${g.my_color==='white'?L('לבן','White'):L('שחור','Black')} · ${esc(g.opening||'')}</div></div>
   ${s?`<span class="acc">${s.accuracy}%</span><span class="badges">${badge(s.blunder,'blunder')}${badge(s.mistake,'mistake')}${badge(s.great+s.brilliant,s.brilliant?'brilliant':'great')}</span>`:`<span class="hint">${L('לא נותח','not analysed')}</span>`}
   <span class="res ${g.my_result}">${(LANG==='en'?{win:'Win',loss:'Loss',draw:'Draw'}:{win:'ניצחון',loss:'הפסד',draw:'תיקו'})[g.my_result]||''}</span></div>`;}).join(''):`<p class="center hint">${L('אין משחקים עדיין. לחץ על "הבא משחקים חדשים".','No games yet. Tap "Fetch new games".')}</p>`}</div>
- <p class="center hint" style="margin:14px 0 4px">${L('יש רעיון או מצאת באג?','An idea or a bug?')} <a href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener">💬 ${L('שלחו משוב','Send feedback')}</a></p>`;
+ <p class="center hint" style="margin:14px 0 4px">${L('יש רעיון או מצאת באג?','An idea or a bug?')} <a href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener">💬 ${L('שלחו משוב','Send feedback')}</a> · <a href="https://ko-fi.com/shahmatanalyst" target="_blank" rel="noopener">☕ ${L('תמיכה','Support')}</a></p>`;
  $('#bSync').onclick=sync;if($('#bInst')){$('#bInst').onclick=install;$('#bInstNo').onclick=()=>{S.set('instNo',true);$('#instBan').remove();};}$('#bPlay').onclick=()=>{sub();showPlay();};v.querySelectorAll('.game').forEach(e=>e.onclick=()=>{sub();showGame(e.dataset.id);});
  window.scrollTo(0,0);py();}   /* start loading Python in the background */
 
