@@ -484,10 +484,10 @@ def play_check(fen, uci, before_json, after_json, lang="he"):
             "hint": coach._join(parts, lang) if parts else "", "reply": reply[:1], "rule": T["L"].get(key or "free", ""),
             "before": coach._status(before["cp"], me == chess.WHITE, T), "after": coach._status(after["cp"], me == chess.WHITE, T)}, ensure_ascii=False)
 
-def play_pgn(moves_json, color, elo, result, reason, me):
+def play_pgn(moves_json, color, elo, result, reason, me, lang="he"):
     import datetime
     g = chess.pgn.Game()
-    bot = "המאמן %d" % int(elo)
+    bot = ("Coach %d" if lang == "en" else "המאמן %d") % int(elo)
     g.headers["Event"] = "ShahmatAnalyst - game with the coach"
     g.headers["Site"] = "ShahmatAnalyst"
     g.headers["Date"] = datetime.date.today().strftime("%Y.%m.%d")

@@ -92,13 +92,17 @@ label{display:block;font-weight:700;margin:10px 0 4px}
 <script>
 /* ShahmatAnalyst for the phone. Everything runs on the phone: Stockfish (WebAssembly) finds the evaluations,
    core.py + coach.py (the same Python as the desktop program, run by Pyodide) turn them into move classes and the coach's text. */
-const APP_V='0.15';
+const APP_V='0.16';
 const $=s=>document.querySelector(s);
 /* anonymous usage count (GoatCounter: no cookies, nothing personal) */
 function track(ev){try{if(window.goatcounter&&goatcounter.count)goatcounter.count({path:ev,title:ev,event:true});}catch(e){}}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m,ms=3500){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',ms);}
 const S={get(k,d){try{const v=localStorage.getItem('sa.'+k);return v===null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('sa.'+k,JSON.stringify(v));}catch(e){}}};
+/* language of the app: Hebrew or English (first time: the phone's language) */
+const LANG=S.get('lang',/^he|^iw/i.test(navigator.language||'')?'he':'en'),L=(h,e)=>LANG==='en'?e:h;
+document.documentElement.lang=LANG;document.documentElement.dir=LANG==='en'?'ltr':'rtl';
+{const sb=document.querySelector('header .sub');if(sb)sb.textContent=L('המאמן האישי שלך לשחמט','Your personal chess coach');const bs=document.getElementById('bSet');if(bs)bs.setAttribute('aria-label',L('הגדרות','Settings'));}
 
 /* ---------- storage: games in IndexedDB ---------- */
 const DB={db:null,
@@ -110,7 +114,7 @@ const DB={db:null,
  async clear(){const d=await this.open();return new Promise(ok=>{const tx=d.transaction('games','readwrite');tx.objectStore('games').clear();tx.oncomplete=()=>ok();});}};
 
 /* ---------- notation: English or Hebrew (same as the desktop program) ---------- */
-let NOTATION=S.get('notation','he');
+let NOTATION=S.get('notation',LANG==='en'?'en':'he');
 const HE_FILES='אבגדהוזח',HE_PIECE={K:'מ',Q:'מה',R:'צ',B:'ר',N:'פ'},FIG_PIECE={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘'};
 function heSan(s){if(NOTATION==='en')return s;
  if(NOTATION==='enf')return s.replace(/^[KQRBN]/,p=>FIG_PIECE[p]).replace(/=([QRBN])/,(x,p)=>'='+FIG_PIECE[p]);if(s==='O-O'||s==='O-O-O')return s.replace(/O/g,'0');
@@ -125,7 +129,8 @@ function heText(t){t=String(t??'');if(NOTATION==='en'||!/[a-h][1-8]|O-O/.test(t)
 /* ---------- move classes ---------- */
 const CLS={brilliant:['!!','var(--c-br)'],great:['!','var(--c-gr)'],best:['★','var(--c-best)'],excellent:['👍','var(--c-ex)'],ok:['✓','var(--c-ok)'],
  book:['📖','var(--c-book)'],inaccuracy:['?!','var(--c-in)'],mistake:['?','var(--c-mi)'],blunder:['??','var(--c-bl)'],miss:['✗','var(--c-miss)']};
-const CLS_HE={brilliant:'מבריק !!',great:'נהדר !',best:'המהלך הכי טוב',excellent:'מצוין',ok:'טוב',book:'מהלך פתיחה',inaccuracy:'אי-דיוק ?!',mistake:'טעות ?',blunder:'בלנדר ??',miss:'פספוס ✗'};
+const CLS_HE=LANG==='en'?{brilliant:'Brilliant !!',great:'Great !',best:'Best move',excellent:'Excellent',ok:'Good',book:'Book move',inaccuracy:'Inaccuracy ?!',mistake:'Mistake ?',blunder:'Blunder ??',miss:'Miss ✗'}
+ :{brilliant:'מבריק !!',great:'נהדר !',best:'המהלך הכי טוב',excellent:'מצוין',ok:'טוב',book:'מהלך פתיחה',inaccuracy:'אי-דיוק ?!',mistake:'טעות ?',blunder:'בלנדר ??',miss:'פספוס ✗'};
 const badge=(n,c)=>`<span class="b" style="background:${CLS[c][1]};opacity:${n?1:.35}">${n}</span>`;
 
 /* ---------- Python (Pyodide): core.py + coach.py ---------- */
@@ -160,13 +165,13 @@ const POOL=[];
 async function engines(){const want=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1));
  while(POOL.length<want)POOL.push(new Eng());
  const ok=[];for(const e of POOL){try{await e.start();ok.push(e);}catch(err){break;}}   /* if the phone cannot start more, use what started */
- if(!ok.length)throw new Error('המנוע לא נטען');return ok;}
+ if(!ok.length)throw new Error(L('המנוע לא נטען','The engine did not load'));return ok;}
 
 
 /* ---------- install as an app (home-screen icon, opens without the browser bar) ---------- */
 let INSTALL_EV=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL_EV=e;const b=$('#bInstNow');if(b)b.hidden=false;});   /* Chrome sends this after the page was used a little */
-window.addEventListener('appinstalled',()=>{INSTALL_EV=null;track('installed');toast('האפליקציה הותקנה 🎉 תמצאו אותה במסך הבית',5000);});
+window.addEventListener('appinstalled',()=>{INSTALL_EV=null;track('installed');toast(L('האפליקציה הותקנה 🎉 תמצאו אותה במסך הבית','The app is installed 🎉 You will find it on your home screen'),5000);});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 function isApp(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;}
 function isIOS(){return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
@@ -175,18 +180,20 @@ async function install(){track('install-click');
  installHelp();}
 function installHelp(){const ios=isIOS(),d=document.createElement('div');
  const share='<svg width="20" height="20" viewBox="0 0 24 24" style="vertical-align:-4px"><path d="M12 3v12M7 8l5-5 5 5" fill="none" stroke="#1a73e8" stroke-width="2"/><path d="M5 11v9h14v-9" fill="none" stroke="#1a73e8" stroke-width="2"/></svg>';
- const steps=ios?[`לחצו על כפתור השיתוף ${share} (בספארי הוא בתחתית המסך)`,'גללו למטה ולחצו על <b>"הוספה למסך הבית"</b> ➕','לחצו <b>"הוסף"</b> למעלה בצד – וזהו!']
-  :['לחצו על <b>⋮</b> (שלוש הנקודות) למעלה בפינת הדפדפן','לחצו על <b>"התקנה ויצירת קיצור דרך"</b> (או "התקנת אפליקציה" / "הוספה למסך הבית")','לחצו <b>"התקנה"</b> – וזהו!'];
+ const steps=LANG==='en'?(ios?[`Tap the Share button ${share} (in Safari it is at the bottom of the screen)`,'Scroll down and tap <b>"Add to Home Screen"</b> ➕','Tap <b>"Add"</b> at the top – done!']
+  :['Tap <b>⋮</b> (three dots) at the top corner of the browser','Tap <b>"Install app"</b> or <b>"Add to Home screen"</b>','Tap <b>"Install"</b> – done!'])
+  :(ios?[`לחצו על כפתור השיתוף ${share} (בספארי הוא בתחתית המסך)`,'גללו למטה ולחצו על <b>"הוספה למסך הבית"</b> ➕','לחצו <b>"הוסף"</b> למעלה בצד – וזהו!']
+  :['לחצו על <b>⋮</b> (שלוש הנקודות) למעלה בפינת הדפדפן','לחצו על <b>"התקנה ויצירת קיצור דרך"</b> (או "התקנת אפליקציה" / "הוספה למסך הבית")','לחצו <b>"התקנה"</b> – וזהו!']);
  d.style.cssText='position:fixed;inset:0;background:#0008;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px';
- d.innerHTML=`<div class="card" style="max-width:420px;width:100%;margin:0"><h2 style="margin:0 0 6px">📲 התקנה כאפליקציה</h2>
- <p class="hint" style="margin:0 0 10px">שלושה צעדים, פעם אחת בלבד. אחר כך יהיה לכם אייקון של המאמן במסך הבית, והוא ייפתח כמו אפליקציה רגילה.</p>
+ d.innerHTML=`<div class="card" style="max-width:420px;width:100%;margin:0"><h2 style="margin:0 0 6px">📲 ${L('התקנה כאפליקציה','Install as an app')}</h2>
+ <p class="hint" style="margin:0 0 10px">${L('שלושה צעדים, פעם אחת בלבד. אחר כך יהיה לכם אייקון של המאמן במסך הבית, והוא ייפתח כמו אפליקציה רגילה.','Three steps, only once. Then the coach has its own icon on your home screen and opens like a regular app.')}</p>
  <ol style="margin:0;padding-inline-start:22px;line-height:1.9">${steps.map(x=>`<li>${x}</li>`).join('')}</ol>
- ${ios?'<p class="hint" style="margin:10px 0 0">באייפון זה עובד מספארי. אם פתחתם מוואטסאפ או מכרום – פתחו קודם את הקישור בספארי.</p>':''}
- ${ios?'':`<button class="primary" id="bInstNow" style="width:100%;margin-top:12px"${INSTALL_EV?'':' hidden'}>📲 התקן עכשיו בלחיצה אחת</button>`}
- <button style="width:100%;margin-top:8px">הבנתי</button></div>`;
+ ${ios?`<p class="hint" style="margin:10px 0 0">${L('באייפון זה עובד מספארי. אם פתחתם מוואטסאפ או מכרום – פתחו קודם את הקישור בספארי.','On iPhone this works from Safari. If you opened the link from WhatsApp or Chrome, open it in Safari first.')}</p>`:''}
+ ${ios?'':`<button class="primary" id="bInstNow" style="width:100%;margin-top:12px"${INSTALL_EV?'':' hidden'}>📲 ${L('התקן עכשיו בלחיצה אחת','Install now with one tap')}</button>`}
+ <button style="width:100%;margin-top:8px">${L('הבנתי','Got it')}</button></div>`;
  d.onclick=e=>{if(e.target.id==='bInstNow'){d.remove();install();return;}if(e.target===d||e.target.tagName==='BUTTON')d.remove();};document.body.appendChild(d);}
-function installBox(){return isApp()?'<p class="hint" style="margin:0">✓ אתם כבר משתמשים באפליקציה מהמסך הבית.</p>'
- :'<button class="grow" id="bInst" style="width:100%;border:2px solid var(--acc);color:var(--acc);font-weight:700">📲 התקן כאפליקציה בטלפון</button><p class="hint" style="margin:4px 0 0">אייקון במסך הבית, נפתח בלי הדפדפן.</p>';}
+function installBox(){return isApp()?`<p class="hint" style="margin:0">✓ ${L('אתם כבר משתמשים באפליקציה מהמסך הבית.','You are already using the app from your home screen.')}</p>`
+ :`<button class="grow" id="bInst" style="width:100%;border:2px solid var(--acc);color:var(--acc);font-weight:700">📲 ${L('התקן כאפליקציה בטלפון','Install as an app on your phone')}</button><p class="hint" style="margin:4px 0 0">${L('אייקון במסך הבית, נפתח בלי הדפדפן.','An icon on your home screen, opens without the browser.')}</p>`;}
 
 /* ---------- playing against the coach (like the desktop program) ---------- */
 const PE=new Eng();
@@ -195,29 +202,30 @@ const PL=Object.assign({started:false,fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RN
 let PLEG=null,PLEGF=null;
 function plKeep(){S.set('pl',{started:PL.started,fen:PL.fen,moves:PL.moves,color:PL.color,over:PL.over,warns:PL.warns,hints:PL.hints});}
 function plMyTurn(){return PL.started&&!PL.over&&!PL.busy&&!PL.warn&&PL.fen.split(' ')[1]===PL.color;}
-const PL_R={checkmate:'מט',stalemate:'פט',resign:'כניעה',insufficient_material:'אין מספיק חומר למט',threefold_repetition:'חזרה משולשת',fivefold_repetition:'חזרה משולשת',fifty_moves:'חוק 50 המהלכים',seventyfive_moves:'חוק 50 המהלכים'};
+const PL_R=LANG==='en'?{checkmate:'checkmate',stalemate:'stalemate',resign:'resignation',insufficient_material:'insufficient material',threefold_repetition:'threefold repetition',fivefold_repetition:'repetition',fifty_moves:'50-move rule',seventyfive_moves:'75-move rule'}
+ :{checkmate:'מט',stalemate:'פט',resign:'כניעה',insufficient_material:'אין מספיק חומר למט',threefold_repetition:'חזרה משולשת',fivefold_repetition:'חזרה משולשת',fifty_moves:'חוק 50 המהלכים',seventyfive_moves:'חוק 50 המהלכים'};
 async function showPlay(){const v=$('#view');
- v.innerHTML=`<div class="row" style="margin-bottom:8px"><button id="bBack">→ חזרה</button><div class="grow"></div></div>
+ v.innerHTML=`<div class="row" style="margin-bottom:8px"><button id="bBack">${L('→ חזרה','← Back')}</button><div class="grow"></div></div>
  <div class="card" id="plSetup"></div>
  <div class="card"><div id="board" class="board"></div>
-  <div class="nav" style="direction:rtl"><button id="plUndo">↶ חזור מהלך</button><button id="plHintB">💡 רמז</button><button id="plRes">🏳 כניעה</button></div>
+  <div class="nav" style="direction:${LANG==='en'?'ltr':'rtl'}"><button id="plUndo">↶ ${L('חזור מהלך','Undo')}</button><button id="plHintB">💡 ${L('רמז','Hint')}</button><button id="plRes">🏳 ${L('כניעה','Resign')}</button></div>
   <div id="plStat" class="now"></div><div id="plWarn"></div><div class="moves${NOTATION==='he'||NOTATION==='hef'?' he':''}" id="plMoves" style="margin-top:6px"></div></div>`;
  $('#bBack').onclick=home;
  $('#board').onclick=e=>{const d=e.target.closest('[data-sq]');if(d)plTap(d.dataset.sq);};
  $('#plUndo').onclick=plUndo;$('#plHintB').onclick=plHint;
- $('#plRes').onclick=()=>{if(PL.started&&!PL.over&&confirm('להיכנע במשחק הזה?'))plFinish(PL.color==='w'?'0-1':'1-0','resign');};
+ $('#plRes').onclick=()=>{if(PL.started&&!PL.over&&confirm(L('להיכנע במשחק הזה?','Resign this game?')))plFinish(PL.color==='w'?'0-1':'1-0','resign');};
  plRender();window.scrollTo(0,0);
  try{await py();}catch(e){}
  if(PL.started&&!PL.over&&PL.fen.split(' ')[1]!==PL.color&&!PL.busy)plEngine();}   /* came back in the middle of a game */
 function plRender(){if(!$('#plSetup'))return;plSetupCard();plDraw();plStatus();plWarnCard();}
 function plSetupCard(){const el=$('#plSetup');if(PL.started&&!PL.over){el.hidden=true;return;}el.hidden=false;
  const col=S.get('pl_col','w'),lv=[400,600,800,1000,1200,1400,1600,1800,2000,2200];
- el.innerHTML=`<h2 style="margin:0 0 8px">♟ משחק נגד המאמן</h2>
- <label>אני משחק</label><div class="row" id="plCol">${[['w','לבן'],['b','שחור'],['r','אקראי']].map(([c,n])=>`<button data-c="${c}" class="grow${c===col?' primary':''}">${n}</button>`).join('')}</div>
- <label style="margin-top:8px;display:block">רמת היריב</label><select id="plElo">${lv.map(x=>`<option value="${x}"${x===PL.elo?' selected':''}>${x}</option>`).join('')}</select>
- <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="plCoach"${PL.coach?' checked':''} style="width:auto"> המאמן מזהיר לפני טעות</label>
- <p class="hint" style="margin:6px 0 0">בחר רמה קרובה לדירוג שלך, ותעלה כשאתה מנצח בקלות.</p>
- <button class="primary" id="plGo" style="width:100%;margin-top:10px">▶ התחל משחק</button>`;
+ el.innerHTML=`<h2 style="margin:0 0 8px">♟ ${L('משחק נגד המאמן','Play against the coach')}</h2>
+ <label>${L('אני משחק','I play')}</label><div class="row" id="plCol">${[['w',L('לבן','White')],['b',L('שחור','Black')],['r',L('אקראי','Random')]].map(([c,n])=>`<button data-c="${c}" class="grow${c===col?' primary':''}">${n}</button>`).join('')}</div>
+ <label style="margin-top:8px;display:block">${L('רמת היריב','Opponent level')}</label><select id="plElo">${lv.map(x=>`<option value="${x}"${x===PL.elo?' selected':''}>${x}</option>`).join('')}</select>
+ <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="plCoach"${PL.coach?' checked':''} style="width:auto"> ${L('המאמן מזהיר לפני טעות','The coach warns before a mistake')}</label>
+ <p class="hint" style="margin:6px 0 0">${L('בחר רמה קרובה לדירוג שלך, ותעלה כשאתה מנצח בקלות.','Pick a level close to your rating, and go up when you win easily.')}</p>
+ <button class="primary" id="plGo" style="width:100%;margin-top:10px">▶ ${L('התחל משחק','Start the game')}</button>`;
  el.querySelectorAll('#plCol button').forEach(b=>b.onclick=()=>{S.set('pl_col',b.dataset.c);plSetupCard();});
  $('#plElo').onchange=()=>{PL.elo=+$('#plElo').value;S.set('pl_elo',PL.elo);};
  $('#plCoach').onchange=()=>{PL.coach=$('#plCoach').checked;S.set('pl_coach',PL.coach);};
@@ -240,25 +248,25 @@ function plDraw(){const flip=PL.color==='b',fen=PL.fen,B=parseFen(fen),he=NOTATI
  let mv='';PL.moves.forEach((m,i)=>{if(i%2===0)mv+=`<span style="direction:ltr;unicode-bidi:isolate" class="hint">${i/2+1}.</span>`;mv+=`<span${i===PL.moves.length-1?' class="cur"':''}>${esc(heSan(m.san))}</span>`;});
  $('#plMoves').innerHTML=mv;const box=$('#plMoves');box.scrollTop=box.scrollHeight;}
 function plStatus(){const s=$('#plStat');if(!s)return;
- if(!PL.started){s.innerHTML='<span class="hint">בחר צבע ורמה ולחץ "התחל משחק". לוחצים על כלי ואז על המשבצת שאליה הוא זז.</span>';return;}
- if(PL.over){const me=PL.color==='w'?'1-0':'0-1',res=PL.over.result==='1/2-1/2'?'תיקו':PL.over.result===me?'ניצחת! 🎉':'הפסדת';
-  s.innerHTML=`<b>המשחק נגמר: ${res}</b> <span class="hint">· ${PL_R[PL.over.reason]||''} · אזהרות של המאמן: ${PL.warns} · רמזים: ${PL.hints}</span>`+
-   (PL.saved?`<div style="margin-top:8px"><button class="primary" id="plRev" style="width:100%">🎓 נתח את המשחק עם המאמן</button></div>`:'');
+ if(!PL.started){s.innerHTML=`<span class="hint">${L('בחר צבע ורמה ולחץ "התחל משחק". לוחצים על כלי ואז על המשבצת שאליה הוא זז.','Choose a color and a level and tap "Start the game". Tap a piece, then the square it goes to.')}</span>`;return;}
+ if(PL.over){const me=PL.color==='w'?'1-0':'0-1',res=PL.over.result==='1/2-1/2'?L('תיקו','Draw'):PL.over.result===me?L('ניצחת! 🎉','You won! 🎉'):L('הפסדת','You lost');
+  s.innerHTML=`<b>${L('המשחק נגמר','Game over')}: ${res}</b> <span class="hint">· ${PL_R[PL.over.reason]||''} · ${L('אזהרות של המאמן','coach warnings')}: ${PL.warns} · ${L('רמזים','hints')}: ${PL.hints}</span>`+
+   (PL.saved?`<div style="margin-top:8px"><button class="primary" id="plRev" style="width:100%">🎓 ${L('נתח את המשחק עם המאמן','Review the game with the coach')}</button></div>`:'');
   if($('#plRev'))$('#plRev').onclick=()=>{const id=PL.saved;history.replaceState({sub:1},'');showGame(id);};return;}
- const txt=PL.busy==='load'?'טוען את המאמן...':PL.busy==='check'?'המאמן בודק את המהלך...':PL.busy==='hint'?'המאמן מחפש רמז...':PL.busy?'המאמן חושב...':PL.warn?'🎓 המאמן עצר אותך רגע':'תורך'+(PL.check?' · <b style="color:var(--c-bl)">שח!</b>':'');
+ const txt=PL.busy==='load'?L('טוען את המאמן...','Loading the coach...'):PL.busy==='check'?L('המאמן בודק את המהלך...','The coach is checking your move...'):PL.busy==='hint'?L('המאמן מחפש רמז...','The coach is looking for a hint...'):PL.busy?L('המאמן חושב...','The coach is thinking...'):PL.warn?L('🎓 המאמן עצר אותך רגע','🎓 The coach stopped you for a moment'):L('תורך','Your move')+(PL.check?` · <b style="color:var(--c-bl)">${L('שח!','Check!')}</b>`:'');
  let hint='';if(PL.hint&&PL.hintMove&&!PL.busy){const san=PLEG&&PLEGF===PL.fen?PLEG[PL.hintMove]||'':'',pc=(san.match(/^[KQRBN]/)||['P'])[0];
-  const nm={K:'המלך',Q:'המלכה',R:'הצריח',B:'הרץ',N:'הפרש',P:'הרגלי'}[pc];
-  hint=PL.hint===1?`<div>💡 תחשוב על מהלך של ${nm} (המשבצת המסומנת בירוק). לחיצה נוספת על "רמז" תראה את המהלך עצמו.</div>`:`<div>💡 המהלך הכי טוב: <b style="unicode-bidi:isolate">${esc(heSan(san))}</b></div>`;}
- s.innerHTML=`<b>${txt}</b> <span class="hint">· המאמן ${PL.elo} · אתה ב${PL.color==='w'?'לבן':'שחור'}</span>${hint}`;}
+  const nm=(LANG==='en'?{K:'the king',Q:'the queen',R:'the rook',B:'the bishop',N:'the knight',P:'the pawn'}:{K:'המלך',Q:'המלכה',R:'הצריח',B:'הרץ',N:'הפרש',P:'הרגלי'})[pc];
+  hint=PL.hint===1?`<div>💡 ${L(`תחשוב על מהלך של ${nm} (המשבצת המסומנת בירוק). לחיצה נוספת על "רמז" תראה את המהלך עצמו.`,`Think about a move with ${nm} (the square marked in green). Tap "Hint" again to see the move itself.`)}</div>`:`<div>💡 ${L('המהלך הכי טוב','The best move')}: <b style="unicode-bidi:isolate">${esc(heSan(san))}</b></div>`;}
+ s.innerHTML=`<b>${txt}</b> <span class="hint">· ${L('המאמן','coach')} ${PL.elo} · ${LANG==='en'?'you play '+(PL.color==='w'?'White':'Black'):'אתה ב'+(PL.color==='w'?'לבן':'שחור')}</span>${hint}`;}
 function plWarnCard(){const w=$('#plWarn'),x=PL.warn;if(!w)return;if(!x){w.innerHTML='';return;}
- w.innerHTML=`<div class="var" style="background:#fff4e5;border-color:#f0d3a8"><b>🎓 רגע, לפני שאתה משחק את <span style="unicode-bidi:isolate">${esc(heSan(x.san))}</span></b>
- <p style="margin:6px 0">אחרי המהלך הזה העמדה עוברת מ${esc(x.before)} ל${esc(x.after)}.</p><p style="margin:6px 0">נסה למצוא בעצמך מה היריב יכול לעשות. ${esc(x.rule||'')}</p><div id="plWhy"></div>
- <div class="row" style="flex-wrap:wrap;gap:6px"><button class="primary" id="plBk">↩ אחזור ואחשוב שוב</button>${(x.hint||(x.reply&&x.reply.length))?'<button id="plWy">💡 תראה לי למה</button>':''}<button id="plAny">שחק בכל זאת</button></div></div>`;
+ w.innerHTML=`<div class="var" style="background:#fff4e5;border-color:#f0d3a8"><b>🎓 ${L('רגע, לפני שאתה משחק את','Wait, before you play')} <span style="unicode-bidi:isolate">${esc(heSan(x.san))}</span></b>
+ <p style="margin:6px 0">${LANG==='en'?`After this move the position goes from ${esc(x.before)} to ${esc(x.after)}.`:`אחרי המהלך הזה העמדה עוברת מ${esc(x.before)} ל${esc(x.after)}.`}</p><p style="margin:6px 0">${L('נסה למצוא בעצמך מה היריב יכול לעשות.','Try to find what your opponent can do.')} ${esc(x.rule||'')}</p><div id="plWhy"></div>
+ <div class="row" style="flex-wrap:wrap;gap:6px"><button class="primary" id="plBk">↩ ${L('אחזור ואחשוב שוב','Take it back and think again')}</button>${(x.hint||(x.reply&&x.reply.length))?`<button id="plWy">💡 ${L('תראה לי למה','Show me why')}</button>`:''}<button id="plAny">${L('שחק בכל זאת','Play it anyway')}</button></div></div>`;
  $('#plBk').onclick=()=>{PL.warn=null;plRender();};
- if($('#plWy'))$('#plWy').onclick=()=>{$('#plWhy').innerHTML=(x.reply&&x.reply.length?`<p style="margin:6px 0">התשובה החזקה של היריב: <b style="unicode-bidi:isolate">${esc(heSan(x.reply[0]))}</b></p>`:'')+(x.hint?`<p style="margin:6px 0">${esc(heText(String(x.hint).replace(/[⁦-⁩]/g,'')))}.</p>`:'');$('#plWy').remove();};
+ if($('#plWy'))$('#plWy').onclick=()=>{$('#plWhy').innerHTML=(x.reply&&x.reply.length?`<p style="margin:6px 0">${L('התשובה החזקה של היריב','Your opponent\'s strong reply')}: <b style="unicode-bidi:isolate">${esc(heSan(x.reply[0]))}</b></p>`:'')+(x.hint?`<p style="margin:6px 0">${esc(heText(String(x.hint).replace(/[⁦-⁩]/g,'')))}.</p>`:'');$('#plWy').remove();};
  $('#plAny').onclick=async()=>{const u=x.uci;PL.warn=null;plRender();await plPlay(u);};}
 async function plTap(sq){if(!plMyTurn())return;
- if(!PY){toast('טוען... עוד רגע',2500);try{await py();}catch(e){}return;}
+ if(!PY){toast(L('טוען... עוד רגע','Loading... one moment'),2500);try{await py();}catch(e){}return;}
  const fen=PL.fen;if(PLEGF!==fen){PLEG=JSON.parse(PY.legal(fen));PLEGF=fen;}
  if(PL.sel){const u=Object.keys(PLEG).find(x=>x.slice(0,4)===PL.sel+sq&&(x.length===4||x[4]==='q'));if(u){PL.sel=null;await plTry(u);return;}}
  PL.sel=Object.keys(PLEG).some(x=>x.startsWith(sq))&&PL.sel!==sq?sq:null;plDraw();}
@@ -267,7 +275,7 @@ async function plTry(u){
   try{await PE.start();const fen=PL.fen,fen2=JSON.parse(PY.push(fen,u)).fen;
    if(!JSON.parse(PY.play_state(fen2)).over){const before=await PE.analyse(fen,12,1500,1);
     if(before.pv&&before.pv[0]!==u){const after=await PE.analyse(fen2,12,1500,1);
-     r=JSON.parse(PY.play_check(fen,u,JSON.stringify({cp:before.cp,pv:before.pv}),JSON.stringify({cp:after.cp,pv:after.pv}),'he'));}}}
+     r=JSON.parse(PY.play_check(fen,u,JSON.stringify({cp:before.cp,pv:before.pv}),JSON.stringify({cp:after.cp,pv:after.pv}),LANG));}}}
   catch(e){console.error(e);}
   PL.busy=false;if(r.ok===false){PL.warn={uci:u,...r};PL.warns++;plKeep();plRender();return;}}
  await plPlay(u);}
@@ -288,12 +296,12 @@ async function plEngine(){PL.busy=true;plRender();
   const m=JSON.parse(PY.push(fen,move));PL.moves.push({uci:move,san:m.san,fen});PL.fen=m.fen;
   const st=JSON.parse(PY.play_state(PL.fen));PL.check=st.check;PL.busy=false;plKeep();plRender();
   if(st.over)await plFinish(st.result,st.reason);}
- catch(e){console.error(e);PL.busy=false;toast('המנוע לא הצליח לשחק, נסה שוב',5000);plRender();}}
+ catch(e){console.error(e);PL.busy=false;toast(L('המנוע לא הצליח לשחק, נסה שוב','The engine could not play, try again'),5000);plRender();}}
 async function plFinish(result,reason){PL.over={result,reason};PL.busy=false;PL.warn=null;
  if(PL.moves.length>=4&&PY){try{const me=PL.color==='w'?'white':'black',mine=PL.color==='w'?'1-0':'0-1';
-  const pgn=PY.play_pgn(JSON.stringify(PL.moves.map(m=>m.uci)),me,PL.elo,result,reason,S.get('cc','')||S.get('li','')||'אני');
+  const pgn=PY.play_pgn(JSON.stringify(PL.moves.map(m=>m.uci)),me,PL.elo,result,reason,S.get('cc','')||S.get('li','')||L('אני','Me'),LANG);
   const id='pl'+Date.now();await DB.put({id,src:'coach',url:'',pgn,end:Math.floor(Date.now()/1000),tc:'',my_color:me,my_result:result==='1/2-1/2'?'draw':result===mine?'win':'loss',
-   opp:'המאמן',oppElo:PL.elo,myElo:'',opening:''});PL.saved=id;toast('המשחק נשמר ברשימת המשחקים');}catch(e){console.error(e);}}
+   opp:L('המאמן','The coach'),oppElo:PL.elo,myElo:'',opening:''});PL.saved=id;toast(L('המשחק נשמר ברשימת המשחקים','The game was saved in your games list'));}catch(e){console.error(e);}}
  plKeep();plRender();}
 async function plUndo(){if(!PL.started||PL.busy||PL.warn||!PL.moves.length)return;if(PL.over&&PL.saved)return;PL.over=null;
  let n=PL.fen.split(' ')[1]===PL.color?2:1;while(n-->0&&PL.moves.length)PL.fen=PL.moves.pop().fen;
@@ -310,7 +318,7 @@ async function plHint(){if(!plMyTurn())return;if(!PY)return;
 /* ---------- fetching games ---------- */
 async function syncChesscom(user){
  const r=await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(user.toLowerCase())}/games/archives`);
- if(r.status===404)throw new Error('המשתמש לא נמצא ב-chess.com');if(!r.ok)throw new Error('chess.com לא עונה, נסה שוב');
+ if(r.status===404)throw new Error(L('המשתמש לא נמצא ב-chess.com','User not found on chess.com'));if(!r.ok)throw new Error(L('chess.com לא עונה, נסה שוב','chess.com is not answering, try again'));
  const arch=(await r.json()).archives||[];let added=0;const have=new Set((await DB.all()).map(g=>g.id));
  for(const url of arch.slice(-2).reverse()){const m=await (await fetch(url)).json();
   for(const g of (m.games||[])){if(g.rules!=='chess'||!g.pgn)continue;const num=(String(g.url).match(/(\d+)$/)||[])[1];const id='cc'+(num||g.uuid);
@@ -321,7 +329,7 @@ async function syncChesscom(user){
  return added;}
 async function syncLichess(user){
  const r=await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=40&opening=true&pgnInJson=true`,{headers:{Accept:'application/x-ndjson'}});
- if(r.status===404)throw new Error('המשתמש לא נמצא ב-Lichess');if(!r.ok)throw new Error('Lichess לא עונה, נסה שוב');
+ if(r.status===404)throw new Error(L('המשתמש לא נמצא ב-Lichess','User not found on Lichess'));if(!r.ok)throw new Error(L('Lichess לא עונה, נסה שוב','Lichess is not answering, try again'));
  const have=new Set((await DB.all()).map(g=>g.id));let added=0;
  for(const line of (await r.text()).split('\n')){if(!line.trim())continue;const g=JSON.parse(line);if(g.variant!=='standard')continue;const id='li'+g.id;if(have.has(id))continue;
   const w=(g.players.white.user||{}).name||'',me=w.toLowerCase()===user.toLowerCase()?'white':'black',op=me==='white'?'black':'white';
@@ -330,16 +338,16 @@ async function syncLichess(user){
    opp:(g.players[op].user||{}).name||'AI',oppElo:g.players[op].rating||'',myElo:g.players[me].rating||'',opening:(g.opening||{}).name||''});added++;}
  return added;}
 async function sync(){const cc=S.get('cc',''),li=S.get('li','');if(!cc&&!li){showSettings();return;}
- toast('מביא משחקים...',20000);let n=0;track('sync');
- try{if(cc)n+=await syncChesscom(cc);if(li)n+=await syncLichess(li);toast(n?`נוספו ${n} משחקים`:'אין משחקים חדשים');}catch(e){toast(e.message||'שגיאה בהבאת המשחקים',6000);}
+ toast(L('מביא משחקים...','Fetching games...'),20000);let n=0;track('sync');
+ try{if(cc)n+=await syncChesscom(cc);if(li)n+=await syncLichess(li);toast(n?L(`נוספו ${n} משחקים`,`${n} games added`):L('אין משחקים חדשים','No new games'));}catch(e){toast(e.message||L('שגיאה בהבאת המשחקים','Could not fetch the games'),6000);}
  home();}
 
 /* ---------- analysis ---------- */
 let BUSY=false;
 async function analyse(g,onP){
- if(BUSY){toast('ניתוח אחר כבר רץ');return;}BUSY=true;
- try{onP(0,'טוען את המאמן (בפעם הראשונה זה לוקח קצת זמן)...');const core=await py();
-  onP(0,'מפעיל את המנוע...');const E=await engines();
+ if(BUSY){toast(L('ניתוח אחר כבר רץ','Another analysis is already running'));return;}BUSY=true;
+ try{onP(0,L('טוען את המאמן (בפעם הראשונה זה לוקח קצת זמן)...','Loading the coach (the first time takes a little while)...'));const core=await py();
+  onP(0,L('מפעיל את המנוע...','Starting the engine...'));const E=await engines();
   const P=JSON.parse(core.prepare(g.pgn));const n=P.fens.length,depth=+S.get('depth',12);
   const ev=new Array(n).fill(null),bs=new Array(n).fill(null),sc=new Array(n).fill(null);
   const myTurn=g.my_color==='white'?'w':'b';let done=0;
@@ -353,9 +361,9 @@ async function analyse(g,onP){
      /* the second-best line is only needed for my own moves (to find "Great !" moves) */
      const mpv=P.fens[i].split(' ')[1]===myTurn?2:1;
      const r=await e.analyse(P.fens[i],d,1500,mpv);ev[i]=r.cp;bs[i]=r.pv;sc[i]=r.second;}
-    done++;onP(Math.round(100*done/n),`מנתח מהלכים... ${done}/${n}`);}}));
-  onP(100,'המאמן כותב את הסיכום...');
-  const res=JSON.parse(core.run_build(g.pgn,JSON.stringify(ev),JSON.stringify(bs),JSON.stringify(sc),g.my_color,g.my_result,depth,'he'));
+    done++;onP(Math.round(100*done/n),L(`מנתח מהלכים... ${done}/${n}`,`Analysing moves... ${done}/${n}`));}}));
+  onP(100,L('המאמן כותב את הסיכום...','The coach is writing the summary...'));
+  const res=JSON.parse(core.run_build(g.pgn,JSON.stringify(ev),JSON.stringify(bs),JSON.stringify(sc),g.my_color,g.my_result,depth,LANG));g.lang=LANG;
   g.analysis=res.analysis;g.summary=res.summary;g.report=res.report;track('analyse');g.opening=g.opening||P.opening;await DB.put(g);}
  finally{BUSY=false;}}
 
@@ -364,32 +372,33 @@ function sub(){if(history.state&&history.state.sub)history.replaceState({sub:1},
 function home(){if(history.state&&history.state.sub)history.back();else showList();}
 window.addEventListener('popstate',()=>showList());
 function showSettings(){const v=$('#view');
- v.innerHTML=`<div class="card"><h3 style="margin:0">הגדרות</h3>
+ v.innerHTML=`<div class="card"><h3 style="margin:0">${L('הגדרות','Settings')}</h3>
  <div style="margin:10px 0 4px">${installBox()}</div>
- <label>שם משתמש ב-chess.com</label><input id="iCc" value="${esc(S.get('cc',''))}" autocapitalize="off" autocomplete="off" placeholder="למשל: shmuel_1989">
- <label>שם משתמש ב-Lichess (לא חובה)</label><input id="iLi" value="${esc(S.get('li',''))}" autocapitalize="off" autocomplete="off">
- <label>כתיב המהלכים</label><select id="iNot"><option value="he">עברית באותיות (פ-ו3)</option><option value="hef">עברית עם ציורי כלים (♘ו3)</option><option value="en">אנגלית (Nf3)</option><option value="enf">אנגלית עם ציורי כלים (♘f3)</option></select>
- <label>עומק ניתוח</label><select id="iDep"><option value="10">10 - מהיר</option><option value="12">12 - רגיל</option><option value="14">14 - מדויק ואיטי יותר</option></select>
- <div class="hint" style="margin-top:6px">הניתוח רץ בתוך הטלפון. משחק שלם לוקח בערך דקה עד שלוש.</div>
- <div class="row" style="margin-top:14px"><button class="primary grow" id="bSave">שמור והבא משחקים</button></div>
- <div class="row" style="margin-top:8px"><button class="grow" id="bPlay2">♟ שחק עם המאמן (בלי שם משתמש)</button></div>
- <div class="row" style="margin-top:14px"><a class="grow" href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener" style="display:block;text-align:center;padding:10px;border:2px solid var(--acc);border-radius:10px;color:var(--acc);font-weight:700;text-decoration:none">💬 שליחת משוב / דיווח על באג</a></div>
- <p class="hint">ShahmatAnalyst · תוכנה חופשית בקוד פתוח (GPLv3) · משתמשת ב-Stockfish (GPLv3) · גרסת טלפון ${APP_V}</p>
- <button id="bClr">מחק את כל המשחקים מהטלפון</button></div>`;
- $('#iNot').value=NOTATION;$('#iDep').value=String(S.get('depth',12));
+ <label>שפה / Language</label><select id="iLang"><option value="he">עברית</option><option value="en">English</option></select>
+ <label>${L('שם משתמש ב-chess.com','Chess.com username')}</label><input id="iCc" value="${esc(S.get('cc',''))}" autocapitalize="off" autocomplete="off" placeholder="${L('למשל','e.g.')}: shmuel_1989">
+ <label>${L('שם משתמש ב-Lichess (לא חובה)','Lichess username (optional)')}</label><input id="iLi" value="${esc(S.get('li',''))}" autocapitalize="off" autocomplete="off">
+ <label>${L('כתיב המהלכים','Move notation')}</label><select id="iNot"><option value="he">${L('עברית באותיות (פ-ו3)','Hebrew letters (פ-ו3)')}</option><option value="hef">${L('עברית עם ציורי כלים (♘ו3)','Hebrew with piece icons (♘ו3)')}</option><option value="en">${L('אנגלית (Nf3)','English (Nf3)')}</option><option value="enf">${L('אנגלית עם ציורי כלים (♘f3)','English with piece icons (♘f3)')}</option></select>
+ <label>${L('עומק ניתוח','Analysis depth')}</label><select id="iDep"><option value="10">10 - ${L('מהיר','fast')}</option><option value="12">12 - ${L('רגיל','normal')}</option><option value="14">14 - ${L('מדויק ואיטי יותר','more accurate, slower')}</option></select>
+ <div class="hint" style="margin-top:6px">${L('הניתוח רץ בתוך הטלפון. משחק שלם לוקח בערך דקה עד שלוש.','The analysis runs inside your phone. A full game takes about one to three minutes.')}</div>
+ <div class="row" style="margin-top:14px"><button class="primary grow" id="bSave">${L('שמור והבא משחקים','Save and fetch games')}</button></div>
+ <div class="row" style="margin-top:8px"><button class="grow" id="bPlay2">♟ ${L('שחק עם המאמן (בלי שם משתמש)','Play against the coach (no username needed)')}</button></div>
+ <div class="row" style="margin-top:14px"><a class="grow" href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener" style="display:block;text-align:center;padding:10px;border:2px solid var(--acc);border-radius:10px;color:var(--acc);font-weight:700;text-decoration:none">💬 ${L('שליחת משוב / דיווח על באג','Send feedback / report a bug')}</a></div>
+ <p class="hint">ShahmatAnalyst · ${L('תוכנה חופשית בקוד פתוח (GPLv3) · משתמשת ב-Stockfish (GPLv3) · גרסת טלפון','free open-source software (GPLv3) · uses Stockfish (GPLv3) · phone version')} ${APP_V}</p>
+ <button id="bClr">${L('מחק את כל המשחקים מהטלפון','Delete all games from this phone')}</button></div>`;
+ $('#iNot').value=NOTATION;$('#iLang').value=LANG;$('#iLang').onchange=()=>{const v=$('#iLang').value;S.set('lang',v);S.set('notation',v==='en'?'en':'he');S.set('cc',$('#iCc').value.trim());S.set('li',$('#iLi').value.trim());location.reload();};$('#iDep').value=String(S.get('depth',12));
  if($('#bInst'))$('#bInst').onclick=install;$('#bPlay2').onclick=()=>{sub();showPlay();};$('#bSave').onclick=()=>{S.set('cc',$('#iCc').value.trim());S.set('li',$('#iLi').value.trim());S.set('notation',NOTATION=$('#iNot').value);S.set('depth',+$('#iDep').value);sync();};
- $('#bClr').onclick=async()=>{if(confirm('למחוק את כל המשחקים והניתוחים מהטלפון?')){await DB.clear();toast('נמחק');home();}};}
+ $('#bClr').onclick=async()=>{if(confirm(L('למחוק את כל המשחקים והניתוחים מהטלפון?','Delete all games and analyses from this phone?'))){await DB.clear();toast(L('נמחק','Deleted'));home();}};}
 
 async function showList(){const v=$('#view');
  const games=(await DB.all()).sort((a,b)=>b.end-a.end);
  if(!games.length&&!S.get('cc','')&&!S.get('li','')){showSettings();return;}
- v.innerHTML=`${!isApp()&&!S.get('instNo',false)?`<div class="card" id="instBan" style="display:flex;align-items:center;gap:8px;padding:10px 12px;margin-bottom:10px"><span class="grow">📲 רוצים את המאמן כאפליקציה בטלפון?</span><button class="primary" id="bInst">התקנה</button><button id="bInstNo" aria-label="סגור">✕</button></div>`:''}<div class="row" style="margin-bottom:10px"><button class="primary grow" id="bSync">🔄 הבא משחקים חדשים</button><button class="grow" id="bPlay">♟ שחק עם המאמן</button></div>
+ v.innerHTML=`${!isApp()&&!S.get('instNo',false)?`<div class="card" id="instBan" style="display:flex;align-items:center;gap:8px;padding:10px 12px;margin-bottom:10px"><span class="grow">📲 ${L('רוצים את המאמן כאפליקציה בטלפון?','Want the coach as an app on your phone?')}</span><button class="primary" id="bInst">${L('התקנה','Install')}</button><button id="bInstNo" aria-label="close">✕</button></div>`:''}<div class="row" style="margin-bottom:10px"><button class="primary grow" id="bSync">🔄 ${L('הבא משחקים חדשים','Fetch new games')}</button><button class="grow" id="bPlay">♟ ${L('שחק עם המאמן','Play the coach')}</button></div>
  <div class="card">${games.length?games.map(g=>{const s=g.summary&&g.summary[g.my_color==='white'?'w':'b'];
   const d=new Date(g.end*1000);return `<div class="game" data-id="${esc(g.id)}"><div class="who"><div class="opp">${esc(g.opp)} <span class="hint">(${esc(g.oppElo)})</span></div>
-  <div class="meta">${d.getDate()}.${d.getMonth()+1} · ${g.my_color==='white'?'לבן':'שחור'} · ${esc(g.opening||'')}</div></div>
-  ${s?`<span class="acc">${s.accuracy}%</span><span class="badges">${badge(s.blunder,'blunder')}${badge(s.mistake,'mistake')}${badge(s.great+s.brilliant,s.brilliant?'brilliant':'great')}</span>`:'<span class="hint">לא נותח</span>'}
-  <span class="res ${g.my_result}">${{win:'ניצחון',loss:'הפסד',draw:'תיקו'}[g.my_result]||''}</span></div>`;}).join(''):'<p class="center hint">אין משחקים עדיין. לחץ על "הבא משחקים חדשים".</p>'}</div>
- <p class="center hint" style="margin:14px 0 4px">יש רעיון או מצאת באג? <a href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener">💬 שלחו משוב</a></p>`;
+  <div class="meta">${d.getDate()}.${d.getMonth()+1} · ${g.my_color==='white'?L('לבן','White'):L('שחור','Black')} · ${esc(g.opening||'')}</div></div>
+  ${s?`<span class="acc">${s.accuracy}%</span><span class="badges">${badge(s.blunder,'blunder')}${badge(s.mistake,'mistake')}${badge(s.great+s.brilliant,s.brilliant?'brilliant':'great')}</span>`:`<span class="hint">${L('לא נותח','not analysed')}</span>`}
+  <span class="res ${g.my_result}">${(LANG==='en'?{win:'Win',loss:'Loss',draw:'Draw'}:{win:'ניצחון',loss:'הפסד',draw:'תיקו'})[g.my_result]||''}</span></div>`;}).join(''):`<p class="center hint">${L('אין משחקים עדיין. לחץ על "הבא משחקים חדשים".','No games yet. Tap "Fetch new games".')}</p>`}</div>
+ <p class="center hint" style="margin:14px 0 4px">${L('יש רעיון או מצאת באג?','An idea or a bug?')} <a href="https://forms.gle/WVGVEma1JDRXgMwT8" target="_blank" rel="noopener">💬 ${L('שלחו משוב','Send feedback')}</a></p>`;
  $('#bSync').onclick=sync;if($('#bInst')){$('#bInst').onclick=install;$('#bInstNo').onclick=()=>{S.set('instNo',true);$('#instBan').remove();};}$('#bPlay').onclick=()=>{sub();showPlay();};v.querySelectorAll('.game').forEach(e=>e.onclick=()=>{sub();showGame(e.dataset.id);});
  window.scrollTo(0,0);py();}   /* start loading Python in the background */
 
@@ -405,7 +414,7 @@ function arrowSVG(uci,flip,col){if(!/^[a-h][1-8][a-h][1-8]/.test(uci||''))return
  let [ax,ay]=sqXY(uci.slice(0,2),flip),[bx,by]=sqXY(uci.slice(2,4),flip);const dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,px=-uy,py=ux;
  ax+=ux*.2;ay+=uy*.2;const w=.09,hw=.27,h=.45,sx=bx-ux*h,sy=by-uy*h,P=(x,y)=>x.toFixed(3)+','+y.toFixed(3);
  return `<svg viewBox="0 0 8 8"><polygon fill="${col}" points="${[P(ax+px*w,ay+py*w),P(sx+px*w,sy+py*w),P(sx+px*hw,sy+py*hw),P(bx,by),P(sx-px*hw,sy-py*hw),P(sx-px*w,sy-py*w),P(ax-px*w,ay-py*w)].join(' ')}"/></svg>`;}
-function fmtEv(cp){if(cp==null)return '';if(Math.abs(cp)>=9000){const n=10000-Math.abs(cp);return n?`מט ב-${n} ל${cp>0?'לבן':'שחור'}`:'מט';}
+function fmtEv(cp){if(cp==null)return '';if(Math.abs(cp)>=9000){const n=10000-Math.abs(cp);return n?(LANG==='en'?`Mate in ${n} for ${cp>0?'White':'Black'}`:`מט ב-${n} ל${cp>0?'לבן':'שחור'}`):L('מט','Mate');}
  return (cp>0?'+':'')+(cp/100).toFixed(1);}
 function drawBoard(){const flip=G.my_color==='black';const m=!inVar()&&PLY>0&&G.analysis?G.analysis[PLY-1]:null;
  const fen=curFen(),B=parseFen(fen),last=inVar()?VAR.moves[VAR.i-1].uci:m?m.uci:'',hl=last?[last.slice(0,2),last.slice(2,4)]:[];
@@ -421,14 +430,14 @@ function drawBoard(){const flip=G.my_color==='black';const m=!inVar()&&PLY>0&&G.
  const nw=$('#now');
  if(inVar()){const b=VAR.base,num=k=>{const ply=b+k+1;return (ply%2?((ply+1)>>1)+'.':(k===0?(ply>>1)+'...':''));};
   const ln=VAR.moves.map((x,k)=>`<span style="unicode-bidi:isolate;${k===VAR.i-1?'background:var(--acc);color:#fff;border-radius:4px;padding:0 3px':''}"><span style="direction:ltr;unicode-bidi:isolate">${esc(num(k))}</span>${esc(heSan(x.san))}</span>`).join(' ');
-  let ev='<span class="hint">המנוע חושב...</span>';
-  if(LIVE.fen===fen){const bl=LIVE.line||[];ev=`הערכה: <b class="ltr" style="unicode-bidi:isolate">${esc(fmtEv(LIVE.cp))}</b>`+(bl.length?` · המהלך הכי טוב: <b>${esc(heSan(bl[0]))}</b> <span class="hint" style="unicode-bidi:isolate">(${esc(bl.map(heSan).join(' '))})</span>`:'');}
-  nw.innerHTML=`<div class="var"><div class="row"><div class="grow">🧪 הקו שלך: <span class="ln${NOTATION==='he'||NOTATION==='hef'?' he':''}">${ln}</span></div><button id="bVx">✕ חזרה למשחק</button></div><div style="margin-top:4px">${ev}</div></div>`;
+  let ev=`<span class="hint">${L('המנוע חושב...','The engine is thinking...')}</span>`;
+  if(LIVE.fen===fen){const bl=LIVE.line||[];ev=`${L('הערכה','Evaluation')}: <b class="ltr" style="unicode-bidi:isolate">${esc(fmtEv(LIVE.cp))}</b>`+(bl.length?` · ${L('המהלך הכי טוב','best move')}: <b>${esc(heSan(bl[0]))}</b> <span class="hint" style="unicode-bidi:isolate">(${esc(bl.map(heSan).join(' '))})</span>`:'');}
+  nw.innerHTML=`<div class="var"><div class="row"><div class="grow">🧪 ${L('הקו שלך','Your line')}: <span class="ln${NOTATION==='he'||NOTATION==='hef'?' he':''}">${ln}</span></div><button id="bVx">✕ ${L('חזרה למשחק','Back to the game')}</button></div><div style="margin-top:4px">${ev}</div></div>`;
   $('#bVx').onclick=()=>{const p=VAR.base;VAR=null;go(p);};}
- else if(!m){nw.innerHTML='<span class="hint">עמדת הפתיחה. לחץ ◀ ▶ כדי לעבור על המהלכים, או הזז כלי על הלוח כדי לבדוק מהלך אחר.</span>';}
+ else if(!m){nw.innerHTML=`<span class="hint">${L('עמדת הפתיחה. לחץ ◀ ▶ כדי לעבור על המהלכים, או הזז כלי על הלוח כדי לבדוק מהלך אחר.','The starting position. Tap ◀ ▶ to go through the moves, or move a piece on the board to try another move.')}</span>`;}
  else{const n=(m.ply+1)>>1,lab=n+(m.color==='w'?'.':'...')+heSan(m.san);
   nw.innerHTML=`<b>${esc(lab)}</b> · <span style="color:${CLS[m.cls]?CLS[m.cls][1]:'inherit'};font-weight:700">${CLS_HE[m.cls]||''}</span>`+
-  (m.best&&m.best!==m.san&&!['best','book','brilliant','great'].includes(m.cls)?`<div class="hint">המהלך הכי טוב היה: ${esc(heSan(m.best))}</div>`:'');}
+  (m.best&&m.best!==m.san&&!['best','book','brilliant','great'].includes(m.cls)?`<div class="hint">${L('המהלך הכי טוב היה','The best move was')}: ${esc(heSan(m.best))}</div>`:'');}
  document.querySelectorAll('.moves span[data-p]').forEach(s=>s.classList.toggle('cur',!inVar()&&+s.dataset.p===PLY));
  document.querySelectorAll('.mom').forEach(d=>d.classList.toggle('active',+d.dataset.p===PLY));
  const cur=document.querySelector('.moves .cur'),box=document.querySelector('.moves');
@@ -439,7 +448,7 @@ function step(d){SEL=null;
  go(PLY+d);}
 /* ---------- moving pieces yourself: tap a piece, then tap where it goes ---------- */
 async function tapSq(sq){if(!G.analysis)return;
- if(!PY){toast('טוען את הלוח... עוד רגע',2500);try{await py();}catch(e){}return;}
+ if(!PY){toast(L('טוען את הלוח... עוד רגע','Loading the board... one moment'),2500);try{await py();}catch(e){}return;}
  const fen=curFen();if(LEGF!==fen){LEG=JSON.parse(PY.legal(fen));LEGF=fen;}
  if(SEL){const u=Object.keys(LEG).find(x=>x.slice(0,4)===SEL+sq&&(x.length===4||x[4]==='q'));
   if(u){SEL=null;playMove(u);return;}}
@@ -459,24 +468,24 @@ async function live(){LWANT=inVar()?curFen():null;if(!LWANT||LRUN)return;LRUN=tr
  catch(e){console.error(e);}finally{LRUN=false;}}
 function coachLine(l){const e=esc(heText(l));return l.startsWith('💡')?`<p class="lesson">${e}</p>`:`<p>${e}</p>`;}
 async function showGame(id){G=await DB.get(id);PLY=0;VAR=null;SEL=null;py();const v=$('#view');
- const head=`<div class="row" style="margin-bottom:8px"><button id="bBack">→ חזרה</button><div class="grow"><b>${esc(G.opp)}</b> <span class="hint">(${esc(G.oppElo)})</span><div class="hint">${esc(G.opening||'')}</div></div><span class="res ${G.my_result}">${{win:'ניצחון',loss:'הפסד',draw:'תיקו'}[G.my_result]||''}</span></div>`;
- if(!G.analysis){v.innerHTML=head+`<div class="card center"><p>המשחק עוד לא נותח.</p><button class="primary" id="bAn">🎓 נתח עם המאמן</button>
+ const head=`<div class="row" style="margin-bottom:8px"><button id="bBack">${L('→ חזרה','← Back')}</button><div class="grow"><b>${esc(G.opp)}</b> <span class="hint">(${esc(G.oppElo)})</span><div class="hint">${esc(G.opening||'')}</div></div><span class="res ${G.my_result}">${(LANG==='en'?{win:'Win',loss:'Loss',draw:'Draw'}:{win:'ניצחון',loss:'הפסד',draw:'תיקו'})[G.my_result]||''}</span></div>`;
+ if(!G.analysis){v.innerHTML=head+`<div class="card center"><p>${L('המשחק עוד לא נותח.','This game has not been analysed yet.')}</p><button class="primary" id="bAn">🎓 ${L('נתח עם המאמן','Analyse with the coach')}</button>
   <div id="pw" hidden><div class="prog"><div id="pb"></div></div><div class="hint" id="pt"></div></div></div>`;
   $('#bBack').onclick=home;
   $('#bAn').onclick=async()=>{$('#bAn').disabled=true;$('#pw').hidden=false;
    try{await analyse(G,(p,t)=>{const b=$('#pb'),x=$('#pt');if(b)b.style.width=p+'%';if(x)x.textContent=t;});showGame(G.id);}
-   catch(e){console.error(e);toast('הניתוח נכשל: '+(e.message||e),8000);$('#bAn').disabled=false;}};return;}
+   catch(e){console.error(e);toast(L('הניתוח נכשל: ','The analysis failed: ')+(e.message||e),8000);$('#bAn').disabled=false;}};return;}
  const s=G.summary[G.my_color==='white'?'w':'b'],o=G.summary[G.my_color==='white'?'b':'w'],R=G.report||{};
  let mv='';G.analysis.forEach(m=>{if(m.color==='w')mv+=`<span class="n">${(m.ply+1)>>1}.</span>`;mv+=`<span data-p="${m.ply}" style="${['blunder','mistake','miss','great','brilliant'].includes(m.cls)?'color:'+CLS[m.cls][1]+';font-weight:800':''}">${esc(heSan(m.san))}${['blunder','mistake','inaccuracy','great','brilliant','miss'].includes(m.cls)?CLS[m.cls][0]:''}</span>`;});
- v.innerHTML=head+`<div class="card"><div class="row center" style="justify-content:space-around"><div><div class="big">${s.accuracy}%</div><div class="hint">הדיוק שלך</div></div><div><div class="big">${o.accuracy}%</div><div class="hint">היריב</div></div>
+ v.innerHTML=head+`<div class="card"><div class="row center" style="justify-content:space-around"><div><div class="big">${s.accuracy}%</div><div class="hint">${L('הדיוק שלך','Your accuracy')}</div></div><div><div class="big">${o.accuracy}%</div><div class="hint">${L('היריב','Opponent')}</div></div>
   <div class="badges">${badge(s.blunder,'blunder')}${badge(s.mistake,'mistake')}${badge(s.inaccuracy,'inaccuracy')}${badge(s.miss,'miss')}${badge(s.great,'great')}${badge(s.brilliant,'brilliant')}</div></div></div>
  <div class="card"><div id="board"></div><div class="nav"><button id="nF">⏮</button><button id="nP">◀</button><button id="nN">▶</button><button id="nL">⏭</button></div><div class="now" id="now"></div><div class="moves${NOTATION==='he'||NOTATION==='hef'?' he':''}">${mv}</div></div>
- <div class="card coach"><h3>🎓 ${esc(R.summary_title||'סיכום המאמן')}</h3>${(R.summary||[]).map(x=>`<p>${esc(heText(x))}</p>`).join('')}
-  ${R.moments&&R.moments.length?`<h4>הרגעים החשובים (לחיצה מראה על הלוח)</h4>`+R.moments.map(k=>`<div class="mom ${k.kind}" data-p="${k.ply}"><b>${esc(heText(k.title))}</b>${k.lines.map(coachLine).join('')}</div>`).join(''):''}
+ <div class="card coach"><h3>🎓 ${esc(R.summary_title||L('סיכום המאמן','The coach\'s summary'))}</h3>${(R.summary||[]).map(x=>`<p>${esc(heText(x))}</p>`).join('')}
+  ${R.moments&&R.moments.length?`<h4>${L('הרגעים החשובים (לחיצה מראה על הלוח)','The key moments (tap to see on the board)')}</h4>`+R.moments.map(k=>`<div class="mom ${k.kind}" data-p="${k.ply}"><b>${esc(heText(k.title))}</b>${k.lines.map(coachLine).join('')}</div>`).join(''):''}
   ${R.opening&&R.opening.length?`<h4>${esc(R.opening_title)}</h4>`+R.opening.map(x=>`<p>${esc(heText(x))}</p>`).join(''):''}
   ${R.king&&R.king.length?`<h4>${esc(R.king_title)}</h4>`+R.king.map(x=>`<p>${esc(heText(x))}</p>`).join(''):''}
   ${R.lessons&&R.lessons.length?`<h4>${esc(R.lessons_title)}</h4><ul>${R.lessons.map(x=>`<li>${esc(heText(x))}</li>`).join('')}</ul>`:''}
-  <div class="row" style="margin-top:10px"><button id="bRe">נתח מחדש</button><a class="hint" href="${esc(G.url)}" target="_blank" rel="noopener">פתח באתר</a></div></div>`;
+  ${(G.lang||'he')!==LANG?`<p class="hint">${L('ההסברים של המשחק הזה נכתבו באנגלית. "נתח מחדש" יכתוב אותם בעברית.','The explanations for this game were written in Hebrew. "Re-analyse" will write them in English.')}</p>`:''}<div class="row" style="margin-top:10px"><button id="bRe">${L('נתח מחדש','Re-analyse')}</button><a class="hint" href="${esc(G.url)}" target="_blank" rel="noopener">${L('פתח באתר','Open on the site')}</a></div></div>`;
  $('#bBack').onclick=home;$('#nF').onclick=()=>go(0);$('#nP').onclick=()=>step(-1);$('#nN').onclick=()=>step(1);$('#board').onclick=e=>{const d=e.target.closest('[data-sq]');if(d)tapSq(d.dataset.sq);};$('#nL').onclick=()=>go(G.analysis.length);
  v.querySelectorAll('.moves span[data-p]').forEach(s=>s.onclick=()=>go(+s.dataset.p));
  v.querySelectorAll('.mom').forEach(d=>d.onclick=()=>{go(+d.dataset.p);$('#board').scrollIntoView({behavior:'smooth',block:'start'});});
