@@ -9,7 +9,7 @@
 <meta property="og:description" content="מאמן שחמט חינמי: מנתח את המשחקים שלך מ־Chess.com ומ־Lichess ומסביר כל טעות בעברית או באנגלית. בטלפון בלי התקנה, ולמחשב.">
 <meta property="og:url" content="https://shmuelanalist.github.io/shahmatanalyst/">
 <meta property="og:type" content="website">
-<link rel="alternate" hreflang="en" href="https://shmuelanalist.github.io/shahmatanalyst/en/">
+<link rel="alternate" hreflang="en" href="https://shmuelanalist.github.io/shahmatanalyst/en.html">
 <link rel="alternate" hreflang="he" href="https://shmuelanalist.github.io/shahmatanalyst/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="ShahmatAnalyst – free chess coach">
@@ -18,7 +18,7 @@
 <meta property="og:image" content="https://shmuelanalist.github.io/shahmatanalyst/shot-coach.jpg">
 <script>/* visitors whose phone/computer is not in Hebrew get the English page (unless they chose Hebrew) */
 try{var c=localStorage.getItem('sa.site');if(location.search.indexOf('lang=he')>=0){localStorage.setItem('sa.site','he');c='he';}
-if(c!=='he'&&(c==='en'||!(function(){var l=(navigator.languages||[navigator.language||'']).join(',');var z='';try{z=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){}return /(^|,)(he|iw)/i.test(l)||/Jerusalem|Tel_Aviv/.test(z);})()))location.replace('en/'+location.hash);}catch(e){}</script>
+if(c!=='he'&&(c==='en'||!(function(){var l=(navigator.languages||[navigator.language||'']).join(',');var z='';try{z=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){}return /(^|,)(he|iw)/i.test(l)||/Jerusalem|Tel_Aviv/.test(z);})()))location.replace('en.html'+location.hash);}catch(e){}</script>
 <link rel="icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -142,7 +142,7 @@ footer a{color:var(--muted)}
 <header class="top">
   <img src="icon.png" alt="">
   <b>ShahmatAnalyst</b>
-  <nav><a class="lang" href="en/" onclick="try{localStorage.setItem('sa.site','en')}catch(e){}">English</a><a href="#phone">📱 בטלפון</a><a href="#features">מה יש בה</a><a href="#install">התקנה</a><a href="#faq">שאלות</a><a href="#feedback">משוב</a></nav>
+  <nav><a class="lang" href="en.html" onclick="try{localStorage.setItem('sa.site','en')}catch(e){}">English</a><a href="#phone">📱 בטלפון</a><a href="#features">מה יש בה</a><a href="#install">התקנה</a><a href="#faq">שאלות</a><a href="#feedback">משוב</a></nav>
 </header>
 
 <div class="hero">
