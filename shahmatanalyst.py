@@ -13,7 +13,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, quote, urlencode
 
 APP_NAME = "ShahmatAnalyst"
-APP_VERSION = "1.1.3"
+APP_VERSION = "1.1.4"
 # JSON file with {"version": "1.0.1", "url": "...download page...", "notes_he": "...", "notes_en": "..."}.
 # Leave empty to disable the update check.
 GITHUB_REPO = "shmuelAnalist/shahmatanalyst"          # e.g. "your-name/shahmatanalyst" - source code, releases and update check
@@ -401,7 +401,7 @@ def install_engine_bg():
             if not exe:
                 ENGINE_DL["error"] = "E_ENGINE_DL"
             else:
-                ENGINE.quit(); ENGINE.eng = None
+                quit_all_engines()
         except Exception as e:
             traceback.print_exc(); ENGINE_DL["error"] = str(e)
         ENGINE_DL["running"] = False
@@ -431,15 +431,15 @@ def _engine_candidates():
 
 class UciProcess:
     """Minimal synchronous UCI client. Started with subprocess directly so Windows never shows a console window."""
-    def __init__(self, path):
+    def __init__(self, path, threads=None, hash_mb=256):
         import subprocess
         path = os.path.abspath(path)
         self.p = subprocess.Popen([path], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                   text=True, bufsize=1, cwd=os.path.dirname(path) or None, **_POPEN_KW)
         self.send("uci")
         self.wait_for("uciok", 20)
-        self.send("setoption name Threads value %d" % max(1, (os.cpu_count() or 2) - 1))
-        self.send("setoption name Hash value 128")
+        self.send("setoption name Threads value %d" % (threads or max(1, (os.cpu_count() or 2) - 1)))
+        self.send("setoption name Hash value %d" % hash_mb)   # more memory: positions seen earlier in the game are reused
         self.send("isready")
         self.wait_for("readyok", 30)
 
@@ -610,17 +610,18 @@ def download_engine(log=print):
     return None
 
 class Engine:
-    def __init__(self):
+    def __init__(self, threads=None, hash_mb=256):
         self.lock = threading.Lock()
         self.wait = threading.Lock()   # serialises analysis-board requests
         self.eng = None
+        self.threads, self.hash_mb = threads, hash_mb
 
     def get(self):
         if self.eng is None:
             path = find_engine()
             if not path:
                 raise RuntimeError("E_NO_ENGINE")
-            self.eng = UciProcess(path)
+            self.eng = UciProcess(path, self.threads, self.hash_mb)
         return self.eng
 
     def analyse(self, board, depth, multipv=1, movetime=None):
@@ -639,7 +640,60 @@ class Engine:
         except Exception:
             pass
 
-ENGINE = Engine()
+def ram_mb():
+    """(total, free) memory of this computer in MB - used to give Stockfish more memory on strong computers."""
+    try:
+        if os.name == "nt":
+            import ctypes
+            class MS(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            m = MS(); m.dwLength = ctypes.sizeof(MS)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+                return m.ullTotalPhys // 2**20, m.ullAvailPhys // 2**20
+        pg = os.sysconf("SC_PAGE_SIZE")
+        return os.sysconf("SC_PHYS_PAGES") * pg // 2**20, os.sysconf("SC_AVPHYS_PAGES") * pg // 2**20
+    except Exception:
+        return 4096, 2048
+
+def hash_budget(n_engines):
+    """MB of Stockfish memory per engine: about a quarter of the computer's memory (never more than 40% of what is
+    free right now), shared by the engines, between 128 MB and 1 GB each (more than 1 GB does not help a game analysis)."""
+    total, free = ram_mb()
+    budget = min(total * 0.25, free * 0.4)
+    per = int(budget / max(1, n_engines)) // 64 * 64
+    return max(128, min(1024, per))
+
+ENGINE = Engine(None, hash_budget(2))
+
+# Game analysis gets its own engines, so the analysis board and "play the coach" stay quick while games are analysed.
+# On a strong computer several engines work on different parts of the game at the same time: Stockfish gets
+# less out of each extra thread inside ONE search than out of separate searches, so this finishes a game sooner.
+_POOL = []
+_POOL_LOCK = threading.Lock()
+
+def analysis_engines():
+    with _POOL_LOCK:
+        if not _POOL:
+            cpu = os.cpu_count() or 2
+            # about 4 threads per engine on strong computers (e.g. 32 threads -> 7 engines x 4), at most 8 engines
+            n = 1 if cpu < 6 else 2 if cpu < 12 else 3 if cpu < 20 else min(8, (cpu - 1) // 4)
+            per = max(1, (cpu - 1) // n)
+            mb = hash_budget(n + 1)            # +1: leave a share for the analysis board engine
+            _POOL.extend(Engine(per, mb) for _ in range(n))
+            total, free = ram_mb()
+            print(f"Game analysis: {n} engine(s) x {per} thread(s) on {cpu} CPU threads, {mb} MB hash each "
+                  f"(RAM {total // 1024} GB, {free // 1024} GB free)", flush=True)
+        return list(_POOL)
+
+def quit_all_engines():
+    ENGINE.quit(); ENGINE.eng = None
+    with _POOL_LOCK:
+        for e in _POOL:
+            e.quit(); e.eng = None
 
 MATE_CP = 10000
 def score_cp(pov_score):
@@ -897,28 +951,56 @@ def analyse_game(gid, progress=None):
     board = game.board()
     moves = list(game.mainline_moves())
     n = len(moves)
-    evals, bests, seconds = [], [], []
-    # evaluate every position (before each move) + final
-    for i in range(n + 1):
-        if board.is_game_over():
-            outcome = board.outcome()
-            if outcome and outcome.winner is not None:
-                evals.append(MATE_CP if outcome.winner == chess.WHITE else -MATE_CP)
+    evals, bests, seconds = [None] * (n + 1), [None] * (n + 1), [None] * (n + 1)
+    positions = [board.copy(stack=False)]
+    for mv in moves:
+        board.push(mv)
+        positions.append(board.copy(stack=False))
+    # evaluate every position (before each move) + final - from the END back to the start:
+    # the engine remembers what it saw in the later positions, so each earlier one is found faster.
+    # With several engines, each one takes its own stretch of the game (still walked backwards).
+    engines = analysis_engines()
+    lock = threading.Lock()
+    done = [0]
+
+    def walk(eng, lo, hi):
+        for i in range(hi, lo - 1, -1):
+            b = positions[i]
+            if b.is_game_over():
+                outcome = b.outcome()
+                evals[i] = (MATE_CP if outcome.winner == chess.WHITE else -MATE_CP) if outcome and outcome.winner is not None else 0
             else:
-                evals.append(0)
-            bests.append(None)
-            seconds.append(None)
-        else:
-            info = ENGINE.analyse(board, depth, 2, 6000)   # 2 lines: also tells whether the best move was the only good one
-            evals.append(info["cp"])
-            pv = info.get("pv", [])
-            bests.append(pv)
-            ln = info.get("lines") or []
-            seconds.append(ln[1]["cp"] if len(ln) > 1 else None)
-        if i < n:
-            board.push(moves[i])
-        if progress:
-            progress(i + 1, n + 1)
+                d = depth
+                nxt = evals[i + 1] if i < n else None
+                if nxt is not None and abs(nxt) >= 1000:
+                    d = max(10, depth - 4)                     # the game is already decided here - a lighter look is enough
+                info = eng.analyse(b, d, 2, 6000)             # 2 lines: also tells whether the best move was the only good one
+                evals[i] = info["cp"]
+                bests[i] = info.get("pv", [])
+                ln = info.get("lines") or []
+                seconds[i] = ln[1]["cp"] if len(ln) > 1 else None
+            with lock:
+                done[0] += 1
+                if progress:
+                    progress(done[0], n + 1)
+
+    total = n + 1
+    k = max(1, min(len(engines), total // 8))       # short games: no point splitting into tiny pieces
+    bounds = [round(j * total / k) for j in range(k + 1)]
+    if k == 1:
+        walk(engines[0], 0, n)
+    else:
+        errors = []
+        def run(j):
+            try:
+                walk(engines[j], bounds[j], bounds[j + 1] - 1)
+            except Exception as e:
+                errors.append(e)
+        ts = [threading.Thread(target=run, args=(j,), daemon=True) for j in range(k)]
+        for t in ts: t.start()
+        for t in ts: t.join()
+        if errors:
+            raise errors[0]
     # build per-move data
     board = game.board()
     out = []
@@ -1497,7 +1579,7 @@ def _update_worker(url):
                          close_fds=True, creationflags=flags)
         time.sleep(2)                    # let the page show "installing" before the window closes
         try:
-            ENGINE.quit()
+            quit_all_engines()
         except Exception:
             pass
         os._exit(0)
@@ -1725,7 +1807,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(get_settings())
             elif p == "/api/shutdown":
                 self.send_json({"ok": True})
-                threading.Thread(target=lambda: (time.sleep(0.5), ENGINE.quit(), os._exit(0)), daemon=True).start()
+                threading.Thread(target=lambda: (time.sleep(0.5), quit_all_engines(), os._exit(0)), daemon=True).start()
             elif p == "/api/delete":
                 with _db_lock, db() as con:
                     con.execute("DELETE FROM games WHERE id=?", (b.get("id"),))
@@ -1872,7 +1954,7 @@ def main():
             WINDOW_SEEN.set()      # stop the watchdog, or the browser opens twice
             webbrowser.open(url)
             srv_thread_wait()
-        ENGINE.quit()
+        quit_all_engines()
         os._exit(0)
     print("Opening in the web browser.", flush=True)
     if "--no-browser" not in sys.argv:
@@ -1882,7 +1964,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        ENGINE.quit()
+        quit_all_engines()
 
 def srv_thread_wait():
     try:
