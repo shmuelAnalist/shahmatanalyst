@@ -77,6 +77,7 @@ TXT = {
  "brill": "השארת את {p} במקום שבו היריב יכול לקחת {it}. זה נראה כמו טעות, אבל המנוע מאשר שזה המהלך הכי טוב: לקחת {it} לא משתלם ליריב. ההמשך הטוב: {line}",
  "same_again": "אותה הזדמנות חזרה גם {moves}, והיא לא נוצלה. כשמהלך טוב לא נעלם, כדאי לבדוק אותו שוב בכל תור.",
  "m_opp_title": "מהלך {san}: היריב טעה",
+ "king_walk": "{san}: שח שמוציא את המלך של היריב מהבית. הוא כבר לא יכול להצריח, ומלך שתקוע במרכז הוא מטרה להתקפה",
  "cls": {"blunder": "בלנדר", "mistake": "טעות", "inaccuracy": "אי־דיוק"},
  "eval_shift": "אחרי המהלך הזה העמדה עברה מ{a} ל{b}",
  "st_me_big": "יתרון גדול לך", "st_me": "יתרון לך", "st_eq": "שוויון", "st_opp": "יתרון ליריב", "st_opp_big": "יתרון גדול ליריב",
@@ -97,6 +98,7 @@ TXT = {
        "tempo": "מהלך שתוקף כלי של היריב מרוויח זמן: הוא חייב לברוח, ואתה ממשיך בתוכנית.",
        "rook7": "צריח בשורה השביעית של היריב חזק מאוד: הוא תוקף את הרגלים מאחור.",
        "endgame": "בסיום: מלך פעיל וצריח פעיל שווים כמעט רגלי.",
+       "endgame_k": "בסיום: המלך הוא כלי לוחם. מקדמים אותו למרכז וליד הרגלים, והוא שווה כמעט רגלי.",
        "ep": "לזכור את ההכאה דרך הילוכו: מותר רק במהלך שמיד אחרי שהרגלי קפץ שתי משבצות.",
        "trade_up": "כשאפשר לקחת כלי יקר בכלי זול, לעצור ולבדוק את זה.",
        "quiet": "כשאין טקטיקה, לחפש מהלך שמשפר את הכלי הכי גרוע שלך."},
@@ -191,6 +193,7 @@ TXT = {
  "brill": "You left {p} where the opponent can take it. It looks like a mistake, but the engine confirms it is the best move: taking it does not pay off for him. The best continuation: {line}",
  "same_again": "The same chance came back {moves}, and it was missed again. When a good move is still there, check it again every turn.",
  "m_opp_title": "Move {san}: your opponent erred",
+ "king_walk": "{san}: a check that drives the enemy king out - it can no longer castle, and a king stuck in the centre is a target",
  "cls": {"blunder": "blunder", "mistake": "mistake", "inaccuracy": "inaccuracy"},
  "eval_shift": "after this move the position went from {a} to {b}",
  "st_me_big": "a big advantage for you", "st_me": "an advantage for you", "st_eq": "equal", "st_opp": "an advantage for your opponent", "st_opp_big": "a big advantage for your opponent",
@@ -211,6 +214,7 @@ TXT = {
        "tempo": "A move that attacks an enemy piece gains time: it must run, and you go on with your plan.",
        "rook7": "A rook on the opponent's seventh rank is very strong: it attacks the pawns from behind.",
        "endgame": "In the endgame an active king and an active rook are worth almost a pawn.",
+       "endgame_k": "In the endgame the king is a fighting piece: bring it to the centre and next to the pawns – an active king is worth almost a pawn.",
        "ep": "Remember en passant: it is allowed only on the move right after the pawn jumped two squares.",
        "trade_up": "When you can take an expensive piece with a cheap one, stop and check it.",
        "quiet": "When there is no tactic, look for a move that improves your worst piece."},
@@ -437,12 +441,21 @@ def motifs(board, move, me, lang, recapture=False):
             out.append(T["rook7"].format(p=P))
     if b2.is_check() and not any(T["fork"].split("{")[0] in x for x in out) and not b2.is_checkmate():
         # a check that also hits an undefended piece or pawn
+        # (not when the opponent can simply take the checking piece - e.g. the "attacked" rook just takes the queen)
+        safe = True
+        defended = b2.is_attacked_by(mover, move.to_square)
+        for r in b2.legal_moves:
+            if r.to_square == move.to_square:
+                cp = b2.piece_at(r.from_square)
+                if not defended or VAL[cp.piece_type] <= VAL[piece.piece_type]:
+                    safe = False
+                    break
         hits = []
         for t in b2.attacks(move.to_square):
             p = b2.piece_at(t)
             if p and p.color != mover and p.piece_type != chess.KING and not b2.is_attacked_by(not mover, t):
                 hits.append((VAL[p.piece_type], t, p))
-        if hits:
+        if hits and safe:
             hits.sort(reverse=True)
             _, ts, tp = hits[0]
             out.append(T["check_hit" if mover == me else "check_hit_opp"].format(p=P, sq=sq, gives=("נותנת" if piece.piece_type in FEM else "נותן") if lang == "he" else "",
@@ -687,6 +700,24 @@ def _check_replies(board, sans, me, lang):
         opts.append(T["cr_best"].format(r=nm(b2, best_r)))
     return T["check_rep" if every else "check_rep_some"].format(opts="; ".join(opts[:4]))
 
+def _king_walk(b, pv, lang):
+    """No material in the line, but its first move is a check that makes the uncastled king walk (12.Bh5+ Kd7)."""
+    try:
+        b2 = b.copy(stack=False)
+        m1 = b2.parse_san(pv[0])
+        if len(pv) < 2 or not b2.has_castling_rights(not b2.turn):
+            return None
+        b2.push(m1)
+        if not b2.is_check():
+            return None
+        m2 = b2.parse_san(pv[1])
+        if b2.piece_type_at(m2.from_square) != chess.KING or b2.is_castling(m2):
+            return None
+        lab = f"{b.fullmove_number}." if b.turn == chess.WHITE else f"{b.fullmove_number}..."
+        return TXT[lang]["king_walk"].format(san=L(lab + pv[0]))
+    except Exception:
+        return None
+
 def _setup_move(an, i, mc):
     """an[i] is the opponent's mistake, an[i+1] my answer. Was an[i-1] my good move with the same piece - the move that set it up?"""
     if i < 1 or i + 1 >= len(an):
@@ -921,6 +952,8 @@ def report(game_row, lang="he"):
                     lesson_key = best_lk
             if hung:
                 lesson_key = "free"
+            if lesson_key == "endgame" and not (before.pieces(chess.ROOK, chess.WHITE) or before.pieces(chess.ROOK, chess.BLACK)):
+                lesson_key = "endgame_k"     # no rooks left: don't talk about an active rook
             lines.append(T["lesson"].format(x=T["L"][lesson_key or "quiet"]))
             lines = [x.replace("!.", "!") for x in lines]
             if lang == "en":
@@ -956,6 +989,9 @@ def report(game_row, lang="he"):
             if nxt and nxt["cls"] in ("best", "ok", "excellent", "book", "great", "brilliant") and nxt.get("pv"):
                 # the opponent erred and I punished it - worth a positive note
                 parts = _explain_line(boards[i + 1], nxt["pv"], me, lang, "mine")
+                if not parts:                    # no material to win yet - maybe the point is the king walk
+                    kw = _king_walk(boards[i + 1], nxt["pv"], lang)
+                    parts = [kw] if kw else parts
                 lines = [T["opp_intro"].format(san=L(num(m) + m["san"]), best=_cover(boards[i + 1], nxt["pv"], parts))
                          + (" " + _join(parts, lang) + "." if parts else ""),
                          T["you_found" if nxt["pv"][0] == nxt["san"] else "you_found_alt"].format(san=L(num(nxt) + nxt["san"]))]
@@ -984,8 +1020,16 @@ def report(game_row, lang="he"):
     def weight(k):
         m = an[k["ply"] - 1]
         swing = abs(max(-1500, min(1500, m["eval"])) - max(-1500, min(1500, m["eval_before"])))
-        return k["loss"] + min(swing, 800) / 40
-    mine = sorted([k for k in moments if k["kind"] != "good"], key=lambda x: -weight(x))[:6]
+        w = k["loss"] + min(swing, 800) / 40
+        if k["kind"] != "good" and (m["eval_before"] if me_white else -m["eval_before"]) <= -500:
+            w *= 0.3             # the game was already lost here: the moves that lost it matter more
+        return w
+    errs_ = [k for k in moments if k["kind"] != "good"]
+    mine = sorted(errs_, key=lambda x: -weight(x))[:6]
+    # the move that turned the game must always be explained
+    top = max(errs_, key=lambda k: k["loss"], default=None)
+    if top is not None and top not in mine:
+        mine = mine[:5] + [top]
     brill = [k for k in moments if k.get("brilliant")]
     good = sorted([k for k in moments if k["kind"] == "good" and not k.get("brilliant")], key=lambda x: -weight(x))[:2]
     key = sorted(mine + good + brill, key=lambda x: x["ply"])
@@ -1038,7 +1082,10 @@ def report(game_row, lang="he"):
             opening.append(T["op_undeveloped"].format(n=len(still), list=", ".join(
                 (T["piece"][bb.piece_at(s).piece_type] if lang == "he" else T["piece"][bb.piece_at(s).piece_type]) + " " + L(chess.square_name(s)) for s in still)))
     if first_queen:
-        opening.append(T["op_early_queen"].format(n=first_queen))
+        # queens traded a few moves later (5.Qxd4 ... 7...Qxe5) - the queen never became a target
+        kq = min(len(boards) - 1, (first_queen + 3) * 2)
+        if any(pc.piece_type == chess.QUEEN for pc in boards[kq].piece_map().values()):
+            opening.append(T["op_early_queen"].format(n=first_queen))
     if castled_at is None and len(an) >= 30:
         opening.append(T["op_no_castle"])
     if not opening:
